@@ -128,10 +128,19 @@ class TaskQueue:
             if job:
                 status = job.get_status()
                 meta_message = None
+                error_message = None
+                
                 try:
                     meta_message = job.meta.get("message") if job.meta else None
                 except Exception:
                     meta_message = None
+                
+                # If the job failed, get the exception info
+                if status == "failed":
+                    try:
+                        error_message = job.exc_info
+                    except Exception:
+                        error_message = "Job failed but exception info not available"
 
                 return {
                     "task_id": job_id,
@@ -139,6 +148,7 @@ class TaskQueue:
                     "progress": 0.0,
                     "stage": "queued" if status == "queued" else "unknown",
                     "message": meta_message or "Task found but no detailed status available",
+                    "error": error_message if status == "failed" else None,
                     "updated_at": datetime.utcnow().isoformat(),
                 }
 

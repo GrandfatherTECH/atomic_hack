@@ -434,7 +434,18 @@ const useProjectStore = create(
                   set({ loading: false });
                   return { ...result, completed: true };
                 } else if (taskStatus.status === 'failed') {
-                  throw new Error(taskStatus.error || 'Export task failed');
+                  // Extract detailed error message if available
+                  let errorMessage = 'Export task failed';
+                  if (taskStatus.error) {
+                    // If error is a string, use it directly
+                    if (typeof taskStatus.error === 'string') {
+                      errorMessage = taskStatus.error;
+                    } else {
+                      errorMessage = JSON.stringify(taskStatus.error);
+                    }
+                  }
+                  console.error('Task failed with error:', errorMessage);
+                  throw new Error(errorMessage);
                 }
                 
                 // Task is still queued or started - wait and retry
@@ -442,7 +453,11 @@ const useProjectStore = create(
                 attempts++;
               } catch (pollError) {
                 console.error('Error polling task status:', pollError);
-                // If we can't get the status, wait a bit longer
+                // If this is a task failure error, rethrow it
+                if (pollError.message && pollError.message.includes('Export task failed')) {
+                  throw pollError;
+                }
+                // Otherwise, wait and try again (network issues, etc.)
                 await new Promise(resolve => setTimeout(resolve, pollInterval));
                 attempts++;
               }

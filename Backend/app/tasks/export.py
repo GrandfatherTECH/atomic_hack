@@ -3,6 +3,7 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from playwright.sync_api import sync_playwright
 
 from app.core.config import Config
 from app.core.logger import setup_logger
@@ -10,17 +11,20 @@ from app.core.logger import setup_logger
 logger = setup_logger(__name__)
 
 
-def create_html_presentation(slides_data: list, output_path: Path) -> Path:
+def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     """
-    Create a single HTML file with all slides for conversion to PPTX
+    Render HTML slides to PDF using Playwright
     
     Args:
         slides_data: List of slide dictionaries with HTML content
-        output_path: Path where to save the HTML file
+        output_path: Path where to save the PDF file
         
     Returns:
-        Path to the created HTML file
+        Path to the created PDF file
     """
+    logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
+    
+    # Create temporary HTML file
     html_template = """<!DOCTYPE html>
 <html>
 <head>
@@ -28,33 +32,32 @@ def create_html_presentation(slides_data: list, output_path: Path) -> Path:
     <title>Presentation</title>
     <style>
         @page {{
-            size: 10in 7.5in;
+            size: 1280px 720px;
             margin: 0;
+        }}
+        
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }}
         
         body {{
             margin: 0;
             padding: 0;
-            font-family: Arial, sans-serif;
         }}
         
         .slide {{
-            width: 10in;
-            height: 7.5in;
+            width: 1280px;
+            height: 720px;
             page-break-after: always;
+            page-break-inside: avoid;
             position: relative;
             overflow: hidden;
-            box-sizing: border-box;
         }}
         
         .slide:last-child {{
             page-break-after: auto;
-        }}
-        
-        @media print {{
-            .slide {{
-                page-break-after: always;
-            }}
         }}
     </style>
 </head>
@@ -66,16 +69,50 @@ def create_html_presentation(slides_data: list, output_path: Path) -> Path:
     slides_html = []
     for slide_data in slides_data:
         html_content = slide_data.get("html", "")
-        # Wrap each slide in a div with slide class
-        slides_html.append(f'<div class="slide">\n{html_content}\n</div>')
+        slides_html.append(f'<div class="slide">{html_content}</div>')
     
     full_html = html_template.format(slides_content="\n".join(slides_html))
     
-    with open(output_path, "w", encoding="utf-8") as f:
+    # Create temp HTML file
+    temp_html = output_path.parent / "temp_presentation.html"
+    with open(temp_html, "w", encoding="utf-8") as f:
         f.write(full_html)
     
-    logger.info(f"Created HTML presentation at {output_path}")
-    return output_path
+    # Render to PDF with Playwright
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(f"file://{temp_html.absolute()}")
+            
+            # Wait for content to load
+            page.wait_for_load_state("networkidle")
+            
+            # Generate PDF
+            page.pdf(
+                path=str(output_path),
+                format="A4",
+                landscape=True,
+                print_background=True,
+                prefer_css_page_size=True
+            )
+            
+            browser.close()
+            
+        logger.info(f"Created PDF presentation at {output_path}")
+        
+        # Clean up temp HTML
+        if temp_html.exists():
+            temp_html.unlink()
+            
+        return output_path
+        
+    except Exception as e:
+        logger.error(f"Error creating PDF: {str(e)}")
+        # Clean up temp HTML on error
+        if temp_html.exists():
+            temp_html.unlink()
+        raise
 
 
 def export_presentation(project_id: str) -> str:
@@ -147,11 +184,11 @@ def export_presentation(project_id: str) -> str:
     if not slides_data:
         raise ValueError("No slide data could be loaded")
     
-    # Create HTML file
-    html_path = export_dir / "presentation.html"
-    create_html_presentation(slides_data, html_path)
+    # Create PDF from HTML slides
+    pdf_path = export_dir / "presentation.pdf"
+    create_pdf_from_slides(slides_data, pdf_path)
     
-    # Convert HTML to PPTX using LibreOffice
+    # Convert PDF to PPTX using LibreOffice
     pptx_path = export_dir / "presentation.pptx"
     
     # Remove old PPTX if exists
@@ -159,7 +196,7 @@ def export_presentation(project_id: str) -> str:
         pptx_path.unlink()
     
     try:
-        logger.info("Converting HTML to PPTX using LibreOffice...")
+        logger.info("Converting PDF to PPTX using LibreOffice...")
         
         # Try different approaches: soffice, libreoffice, unoconv
         conversion_successful = False
@@ -174,7 +211,7 @@ def export_presentation(project_id: str) -> str:
                         "--headless",
                         "--convert-to",
                         "pptx",
-                        str(html_path),
+                        str(pdf_path),
                         "--outdir",
                         str(export_dir)
                     ],
@@ -214,7 +251,7 @@ def export_presentation(project_id: str) -> str:
                         "unoconv",
                         "-f", "pptx",
                         "-o", str(export_dir),
-                        str(html_path)
+                        str(pdf_path)
                     ],
                     check=True,
                     stdout=subprocess.PIPE,
