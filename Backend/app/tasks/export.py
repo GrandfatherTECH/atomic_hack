@@ -1,7 +1,4 @@
 import json
-import os
-import subprocess
-import tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -188,108 +185,8 @@ def export_presentation(project_id: str) -> str:
     pdf_path = export_dir / "presentation.pdf"
     create_pdf_from_slides(slides_data, pdf_path)
     
-    # Convert PDF to PPTX using LibreOffice
-    pptx_path = export_dir / "presentation.pptx"
-    
-    # Remove old PPTX if exists
-    if pptx_path.exists():
-        pptx_path.unlink()
-    
-    try:
-        logger.info("Converting PDF to PPTX using LibreOffice...")
-        
-        # Try different approaches: soffice, libreoffice, unoconv
-        conversion_successful = False
-        last_error = None
-        
-        # First try the standard LibreOffice approach
-        for cmd in ["soffice", "libreoffice"]:
-            try:
-                result = subprocess.run(
-                    [
-                        cmd,
-                        "--headless",
-                        "--convert-to",
-                        "pptx",
-                        str(pdf_path),
-                        "--outdir",
-                        str(export_dir)
-                    ],
-                    check=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    timeout=300,  # 5 minute timeout
-                    text=True
-                )
-                
-                logger.info(f"LibreOffice output: {result.stdout}")
-                if result.stderr:
-                    logger.warning(f"LibreOffice stderr: {result.stderr}")
-                
-                conversion_successful = True
-                break
-                
-            except FileNotFoundError:
-                last_error = f"{cmd} not found in PATH"
-                logger.warning(last_error)
-                continue
-            except subprocess.CalledProcessError as e:
-                last_error = f"Error with {cmd}: {e.stderr}"
-                logger.error(last_error)
-                continue
-            except subprocess.TimeoutExpired:
-                last_error = f"Conversion with {cmd} timed out"
-                logger.error(last_error)
-                continue
-        
-        # If the standard approach failed, try unoconv as a fallback
-        if not conversion_successful:
-            try:
-                # unoconv approach
-                result = subprocess.run(
-                    [
-                        "unoconv",
-                        "-f", "pptx",
-                        "-o", str(export_dir),
-                        str(pdf_path)
-                    ],
-                    check=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    timeout=300,
-                    text=True
-                )
-                
-                logger.info(f"Unoconv output: {result.stdout}")
-                if result.stderr:
-                    logger.warning(f"Unoconv stderr: {result.stderr}")
-                
-                conversion_successful = True
-            except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-                last_error = f"Unoconv failed: {str(e)}"
-                logger.error(last_error)
-        
-        if not conversion_successful:
-            raise RuntimeError(f"Failed to convert HTML to PPTX. Last error: {last_error}")
-        
-        # Check if the PPTX file was created successfully
-        if not pptx_path.exists():
-            # Sometimes LibreOffice creates the file with a different name
-            # Look for any .pptx file in the export directory
-            pptx_files = list(export_dir.glob("*.pptx"))
-            if pptx_files:
-                # Use the most recently created one
-                pptx_path = max(pptx_files, key=os.path.getctime)
-                logger.info(f"Found PPTX file: {pptx_path}")
-            else:
-                raise RuntimeError("PPTX file was not created by LibreOffice")
-        
-        logger.info(f"Successfully exported presentation to {pptx_path}")
-        return str(pptx_path)
-        
-    except Exception as e:
-        logger.error(f"Export failed: {str(e)}", exc_info=True)
-        raise
+    logger.info(f"Successfully exported presentation to {pdf_path}")
+    return str(pdf_path)
 
 
 def export_presentation_with_worker(project_id: str) -> str:

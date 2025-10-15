@@ -481,17 +481,15 @@ const useProjectStore = create(
           const blob = await exportApi.download(projectId);
           set({ loading: false });
           
-          // Trigger download
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `presentation_${projectId}.pptx`;
-          document.body.appendChild(a);
-          a.click();
-          window.URL.revokeObjectURL(url);
-          document.body.removeChild(a);
-          
-          return blob;
+      // Trigger download
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `presentation_${projectId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);          return blob;
         } catch (error) {
           set({ error: error.message, loading: false });
           throw error;

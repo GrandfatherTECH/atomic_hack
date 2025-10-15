@@ -457,10 +457,10 @@ async def download_file(project_id: str, file_id: str):
         load_project_meta(project_id)
         
         # For the export functionality, we expect the file_id to be 'presentation'
-        # which corresponds to the generated PPTX file
+        # which corresponds to the generated PDF file
         if file_id == "presentation":
-            # Look for the exported PPTX file
-            export_path = PROJECTS_DIR / project_id / "export" / "presentation.pptx"
+            # Look for the exported PDF file
+            export_path = PROJECTS_DIR / project_id / "export" / "presentation.pdf"
             
             if not export_path.exists():
                 raise HTTPException(
@@ -470,8 +470,8 @@ async def download_file(project_id: str, file_id: str):
             
             return FileResponse(
                 path=str(export_path),
-                media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                filename=f"presentation_{project_id}.pptx"
+                media_type="application/pdf",
+                filename=f"presentation_{project_id}.pdf"
             )
         else:
             # If file_id is not 'presentation', it might be an uploaded file
