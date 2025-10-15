@@ -15,19 +15,35 @@ export default function ExportPage() {
     loading,
   } = useProjectStore();
 
-  const [exportStatus, setExportStatus] = useState('idle'); // idle, exporting, ready, downloaded
+  const [exportStatus, setExportStatus] = useState('idle'); // idle, exporting, ready, downloaded, error
   const [isExporting, setIsExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState('Queuing export task...');
 
   const handleExport = async () => {
     setIsExporting(true);
     setExportStatus('exporting');
+    setExportProgress('Starting export...');
 
     try {
+      // Show progress updates
+      const progressInterval = setInterval(() => {
+        setExportProgress(prev => {
+          if (prev === 'Starting export...') return 'Converting slides to PowerPoint...';
+          if (prev === 'Converting slides to PowerPoint...') return 'Processing content...';
+          if (prev === 'Processing content...') return 'Finalizing presentation...';
+          return 'Almost done...';
+        });
+      }, 3000);
+
       await exportPresentation(projectId);
+      
+      clearInterval(progressInterval);
+      setExportProgress('Export complete!');
       setExportStatus('ready');
     } catch (err) {
       console.error('Failed to export presentation:', err);
-      setExportStatus('idle');
+      setExportStatus('error');
+      setExportProgress('Export failed');
     } finally {
       setIsExporting(false);
     }
@@ -84,11 +100,13 @@ export default function ExportPage() {
   const getStatusText = () => {
     switch (exportStatus) {
       case 'exporting':
-        return 'Please wait while we generate your PowerPoint presentation';
+        return exportProgress;
       case 'ready':
         return 'Your presentation is ready to download';
       case 'downloaded':
         return 'Your presentation has been downloaded';
+      case 'error':
+        return 'Export failed. Please try again or check the logs.';
       default:
         return 'Generate and download your final PowerPoint presentation';
     }
@@ -114,7 +132,7 @@ export default function ExportPage() {
         </div>
 
         <div className="export-actions">
-          {exportStatus === 'idle' && (
+          {(exportStatus === 'idle' || exportStatus === 'error') && (
             <>
               <button
                 className="btn btn-primary btn-lg"
@@ -131,7 +149,7 @@ export default function ExportPage() {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    Generate Presentation
+                    {exportStatus === 'error' ? 'Try Again' : 'Generate Presentation'}
                   </>
                 )}
               </button>

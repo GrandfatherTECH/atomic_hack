@@ -414,6 +414,43 @@ const useProjectStore = create(
         try {
           set({ loading: true, error: null });
           const result = await exportApi.export(projectId);
+          
+          // If the result includes a task_id, poll for completion
+          if (result.task_id) {
+            console.log('Export queued with task_id:', result.task_id);
+            
+            // Poll the task status until it's complete
+            const pollInterval = 4000; // 2 seconds
+            const maxAttempts = 150; // 5 minutes max (150 * 2s = 300s)
+            let attempts = 0;
+            
+            while (attempts < maxAttempts) {
+              try {
+                const taskStatus = await statusApi.getTask(result.task_id);
+                console.log('Task status:', taskStatus);
+                
+                if (taskStatus.status === 'finished') {
+                  console.log('Export completed successfully');
+                  set({ loading: false });
+                  return { ...result, completed: true };
+                } else if (taskStatus.status === 'failed') {
+                  throw new Error(taskStatus.error || 'Export task failed');
+                }
+                
+                // Task is still queued or started - wait and retry
+                await new Promise(resolve => setTimeout(resolve, pollInterval));
+                attempts++;
+              } catch (pollError) {
+                console.error('Error polling task status:', pollError);
+                // If we can't get the status, wait a bit longer
+                await new Promise(resolve => setTimeout(resolve, pollInterval));
+                attempts++;
+              }
+            }
+            
+            throw new Error('Export timeout - task took too long to complete');
+          }
+          
           set({ loading: false });
           return result;
         } catch (error) {
