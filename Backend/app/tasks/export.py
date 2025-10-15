@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from app.core.config import Config
 from app.core.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -89,11 +90,19 @@ def export_presentation(project_id: str) -> str:
     """
     logger.info(f"Starting presentation export for project {project_id}")
     
-    # Define project paths
-    project_dir = Path("data") / "projects" / project_id
+    # Define project paths using absolute paths from config
+    project_dir = Config.PROJECTS_DIR / project_id
     slides_dir = project_dir / "slides"
     export_dir = project_dir / "export"
+    
+    # Ensure the data directory structure exists
+    Config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    Config.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    project_dir.mkdir(parents=True, exist_ok=True)
     export_dir.mkdir(parents=True, exist_ok=True)
+    
+    logger.info(f"Using project directory: {project_dir}")
+    logger.info(f"Using export directory: {export_dir}")
     
     # Load the project slides
     if not slides_dir.exists():

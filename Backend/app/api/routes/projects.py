@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from app.core.config import Config
 from app.core.logger import setup_logger
 from app.core.task_queue import task_queue
 from app.models.project import Project
@@ -23,7 +24,7 @@ router = APIRouter(
 )
 
 # Directory for storing project data
-PROJECTS_DIR = Path("data/projects")
+PROJECTS_DIR = Config.PROJECTS_DIR
 PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
 
 class ProjectCreateRequest(BaseModel):

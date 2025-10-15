@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from app.core.task_queue import task_queue
 from app.core.logger import setup_logger
+from app.core.config import Config
 from app.tasks.indexing import index_project_files
 
 logger = setup_logger(__name__)
@@ -73,7 +74,7 @@ def check_queue_status():
 def list_projects():
     """List all projects"""
     try:
-        projects_dir = Path("data/projects")
+        projects_dir = Config.PROJECTS_DIR
         if not projects_dir.exists():
             logger.warning("No projects directory found")
             return []

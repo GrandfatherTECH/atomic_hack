@@ -3,9 +3,11 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 import aiofiles
 
+from app.core.config import Config
+
 router = APIRouter(tags=["Files"])
 
-PROJECTS_DIR = Path("data/projects")
+PROJECTS_DIR = Config.PROJECTS_DIR
 
 @router.get("/{project_id}/files")
 async def list_files(project_id: str):

@@ -329,7 +329,7 @@ def generate_presentation_slides(project_id: str):
         update_generation_status(task_id, "running", 0.0, "Начинаем генерацию презентации")
         
         # 1. Загружаем структуру презентации
-        drafts_path = Path("data/projects") / project_id / "slides" / "drafts.json"
+        drafts_path = Config.PROJECTS_DIR / project_id / "slides" / "drafts.json"
         if not drafts_path.exists():
             raise FileNotFoundError("Structure not found. Generate structure first.")
         
@@ -344,7 +344,7 @@ def generate_presentation_slides(project_id: str):
         model = structure.get("metadata", {}).get("model")
         
         # Define project_meta_path - will be needed later for status updates
-        project_meta_path = Path("data/projects") / project_id / "meta.json"
+        project_meta_path = Config.PROJECTS_DIR / project_id / "meta.json"
         
         if not model:
             # Fallback: пытаемся получить из настроек проекта
@@ -360,7 +360,7 @@ def generate_presentation_slides(project_id: str):
         logger.info(f"Generating presentation for project {project_id} using model {model}")
         
         # 3. Создаем директорию для слайдов
-        slides_dir = Path("data/projects") / project_id / "slides"
+        slides_dir = Config.PROJECTS_DIR / project_id / "slides"
         slides_dir.mkdir(parents=True, exist_ok=True)
         
         # 4. Генерируем каждый слайд по очереди

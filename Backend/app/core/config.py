@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
 
@@ -8,6 +9,10 @@ load_dotenv()
 
 class Config:
     """Класс для хранения конфигурационных переменных"""
+    
+    # Data directory - use absolute path based on working directory
+    DATA_DIR = Path(os.getenv('DATA_DIR', '/app/data')).resolve()
+    PROJECTS_DIR = DATA_DIR / "projects"
     
     # Подключение к OpenSearch
     OPENSEARCH_URL = os.getenv('OPENSEARCH_URL', 'http://localhost:9200')
