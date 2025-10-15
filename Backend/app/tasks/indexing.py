@@ -81,23 +81,24 @@ async def _index_project_files_async(project_id: str, task_id: str) -> bool:
         # Get project uploads directory
         uploads_dir = Path("data") / "projects" / project_id / "uploads"
         logger.info(f"Checking uploads directory: {uploads_dir}")
-        logger.info(f"Absolute path: {uploads_dir.absolute()}")
-        logger.info(f"Uploads directory exists: {uploads_dir.exists()}")
         
-        # Check parent directory
-        parent_dir = uploads_dir.parent
-        logger.info(f"Parent directory exists: {parent_dir.exists()}")
-        if parent_dir.exists():
-            logger.info(f"Parent directory contents: {list(parent_dir.iterdir())}")
-        
+        # Check if uploads directory exists
         if not uploads_dir.exists():
             logger.warning(f"No uploads directory found for project {project_id} at {uploads_dir}")
             update_task_status(task_id, "completed", "done", 1.0, "No files to index")
             await update_project_status(project_id, "completed", "No files to index")
             return True
         
+        logger.info(f"Uploads directory exists: {uploads_dir.absolute()}")
+        
         # Process all files in the uploads directory
-        files = [f for f in uploads_dir.iterdir() if f.is_file()]
+        try:
+            files = [f for f in uploads_dir.iterdir() if f.is_file()]
+        except Exception as e:
+            logger.error(f"Error listing files in {uploads_dir}: {str(e)}")
+            update_task_status(task_id, "failed", "error", 0.0, f"Error listing files: {str(e)}")
+            await update_project_status(project_id, "failed", f"Error listing files: {str(e)}")
+            return False
         total_files = len(files)
         logger.info(f"Found {total_files} files in uploads directory")
         

@@ -134,6 +134,15 @@ async def create_project(request: ProjectCreateRequest):
         "indexing_message": None,
     }
     
+    # Create project directory structure
+    project_dir = PROJECTS_DIR / project_id
+    project_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Create subdirectories
+    (project_dir / "uploads").mkdir(exist_ok=True)
+    (project_dir / "slides").mkdir(exist_ok=True)
+    (project_dir / "export").mkdir(exist_ok=True)
+    
     # Save project metadata
     save_project_meta(project_id, project_data)
     
