@@ -133,14 +133,13 @@
 
 .slide-html-preview {
   width: 100%;
-  min-height: 700px;
-  overflow: auto;
   background: white;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--spacing-lg);
+  top: 20px;
 }
 
 .slide-html-preview > div {

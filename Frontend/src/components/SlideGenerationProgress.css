@@ -113,7 +113,7 @@
 .slide-preview-content {
   position: relative;
   width: 100%;
-  min-height: 180px;
+  height: 200px;
   background: white;
   overflow: hidden;
   display: flex;
