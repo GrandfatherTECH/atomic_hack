@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from rq import Worker, Queue, Connection
+from app.core.config import Config
 from app.core.task_queue import task_queue
 from app.core.logger import setup_logger
 
@@ -22,6 +23,13 @@ logger = setup_logger(__name__)
 def main():
     """Start the RQ worker"""
     try:
+        # Ensure data directories exist
+        logger.info("Initializing data directories...")
+        Config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        Config.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+        logger.info(f"Data directory: {Config.DATA_DIR}")
+        logger.info(f"Projects directory: {Config.PROJECTS_DIR}")
+        
         redis_conn = task_queue.get_redis_connection()
         
         logger.info("=" * 80)

@@ -39,6 +39,10 @@ class ProxyHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         return response
 
+# Ensure data directories exist at startup
+Config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+Config.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+
 app = FastAPI(
     title="AutoPresentation API",
     description="""
