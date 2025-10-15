@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 AutoPresentation API Documentation</title>
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.10.3/swagger-ui.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        .header {
+            background: white;
+            padding: 25px 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .header h1 {
+            margin: 0;
+            color: #667eea;
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            color: #666;
+            font-size: 16px;
+        }
+        .url-selector {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .url-selector label {
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+        .url-selector select {
+            padding: 8px 15px;
+            border: 2px solid #667eea;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            background: white;
+            transition: all 0.2s;
+        }
+        .url-selector select:hover {
+            border-color: #764ba2;
+        }
+        .url-selector .current-url {
+            color: #667eea;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        #swagger-ui {
+            background: white;
+        }
+        .topbar {
+            display: none;
+        }
+        .swagger-ui .info {
+            margin: 30px 0;
+        }
+        .swagger-ui .info .title {
+            font-size: 36px;
+            color: #3b4151;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚀 AutoPresentation API</h1>
+        <p>Полная интерактивная документация REST API для автоматической генерации презентаций</p>
+    </div>
+    
+    <div class="url-selector">
+        <label for="api-env">Выберите окружение:</label>
+        <select id="api-env" onchange="switchEnvironment()">
+            <option value="prod">🌐 Production (api-hak-3.ruka.me)</option>
+            <option value="local">💻 Local Development (localhost:8000)</option>
+        </select>
+        <span class="current-url">Текущий URL: <strong id="current-url"></strong></span>
+    </div>
+    
+    <div id="swagger-ui"></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.10.3/swagger-ui-bundle.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.10.3/swagger-ui-standalone-preset.js"></script>
+    <script>
+        let ui;
+        
+        const environments = {
+            prod: 'https://api-hak-3.ruka.me',
+            local: 'http://localhost:8000'
+        };
+        
+        function getCurrentEnv() {
+            // Автоопределение: если открыт с localhost, показываем local, иначе prod
+            return window.location.hostname === 'localhost' ? 'local' : 'prod';
+        }
+        
+        function loadSwagger(apiUrl) {
+            document.getElementById('current-url').textContent = apiUrl;
+            
+            ui = SwaggerUIBundle({
+                url: `${apiUrl}/openapi.json`,
+                dom_id: '#swagger-ui',
+                deepLinking: true,
+                presets: [
+                    SwaggerUIBundle.presets.apis,
+                    SwaggerUIStandalonePreset
+                ],
+                plugins: [
+                    SwaggerUIBundle.plugins.DownloadUrl
+                ],
+                layout: "StandaloneLayout",
+                defaultModelsExpandDepth: 1,
+                defaultModelExpandDepth: 1,
+                docExpansion: "list",
+                filter: true,
+                displayRequestDuration: true,
+                tryItOutEnabled: true,
+                persistAuthorization: true,
+                syntaxHighlight: {
+                    activate: true,
+                    theme: "monokai"
+                },
+                requestInterceptor: (request) => {
+                    console.log('📤 API Request:', request.method, request.url);
+                    return request;
+                },
+                responseInterceptor: (response) => {
+                    console.log('📥 API Response:', response.status, response.url);
+                    return response;
+                },
+                onComplete: () => {
+                    console.log('✅ Swagger UI загружен успешно!');
+                    console.log('🔗 API URL:', apiUrl);
+                    console.log('📖 Документация готова к использованию');
+                }
+            });
+        }
+        
+        function switchEnvironment() {
+            const env = document.getElementById('api-env').value;
+            const apiUrl = environments[env];
+            loadSwagger(apiUrl);
+        }
+        
+        window.onload = function() {
+            const currentEnv = getCurrentEnv();
+            document.getElementById('api-env').value = currentEnv;
+            loadSwagger(environments[currentEnv]);
+        }
+    </script>
+</body>
+</html>

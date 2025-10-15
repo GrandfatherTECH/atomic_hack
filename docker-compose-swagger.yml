@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  swagger-ui:
+    image: swaggerapi/swagger-ui:latest
+    container_name: autopresentation-swagger
+    ports:
+      - "8080:8080"
+    environment:
+      # URL к вашему OpenAPI JSON
+      SWAGGER_JSON_URL: "https://api-hak-3.ruka.me/openapi.json"
+      # Или локально
+      # SWAGGER_JSON_URL: "http://localhost:8000/openapi.json"
+      
+      # Дополнительные настройки
+      URLS: "[
+        { url: 'https://api-hak-3.ruka.me/openapi.json', name: 'Production API' },
+        { url: 'http://localhost:8000/openapi.json', name: 'Local API' }
+      ]"
+      URLS_PRIMARY_NAME: "Production API"
+      DEEP_LINKING: "true"
+      DISPLAY_REQUEST_DURATION: "true"
+      FILTER: "true"
+      TRY_IT_OUT_ENABLED: "true"
+      VALIDATOR_URL: "none"
+      
+    restart: unless-stopped
+    networks:
+      - swagger-network
+
+networks:
+  swagger-network:
+    driver: bridge

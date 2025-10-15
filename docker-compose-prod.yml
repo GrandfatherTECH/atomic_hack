@@ -1,0 +1,54 @@
+# Production docker-compose for Backend + Worker
+# Uses named volume for data sharing between API and worker
+# Frontend is deployed separately in Dokploy
+
+services:
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    container_name: atomic-hak-backend
+    expose:
+      - "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./Backend:/app
+      - project_data:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENSEARCH_URL=http://77.110.105.180:9200
+      - REDIS_URL=redis://default:d6yzsbap2nj7rxno@77.110.105.180:6379
+      - VIBEROUTER_KEY=${VIBEROUTER_KEY:-}
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+    networks:
+      - atomic-network
+
+  worker:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile.worker
+    container_name: atomic-hak-worker
+    volumes:
+      - ./Backend:/app
+      - project_data:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENSEARCH_URL=http://77.110.105.180:9200
+      - REDIS_URL=redis://default:d6yzsbap2nj7rxno@77.110.105.180:6379
+      - VIBEROUTER_KEY=${VIBEROUTER_KEY:-}
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+    networks:
+      - atomic-network
+    depends_on:
+      - backend
+
+networks:
+  atomic-network:
+    driver: bridge
+
+volumes:
+  project_data:
+    driver: local

@@ -1,0 +1,17 @@
+services:
+  worker:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile.worker
+    container_name: atomic-hak-worker
+    volumes:
+      - ./Backend:/app
+      - /var/dokploy/shared/atomic-hak-data:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENSEARCH_URL=http://77.110.105.180:9200
+      - REDIS_URL=redis://default:d6yzsbap2nj7rxno@77.110.105.180:6379
+      - VIBEROUTER_KEY=${VIBEROUTER_KEY:-}
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+    network_mode: bridge

@@ -1,0 +1,125 @@
+:root[data-theme='dark'] {
+  --statusbar-bg: #1a1a1a;
+  --statusbar-border: #2a2a2a;
+  --statusbar-text: #e0e0e0;
+  --statusbar-text-secondary: #909090;
+  --statusbar-progress-bg: #2a2a2a;
+  --statusbar-progress-fill: #4a9eff;
+  --statusbar-error-bg: #4a1a1a;
+  --statusbar-error-text: #ff6b6b;
+}
+
+:root[data-theme='light'] {
+  --statusbar-bg: #f8f9fa;
+  --statusbar-border: #e0e0e0;
+  --statusbar-text: #202020;
+  --statusbar-text-secondary: #606060;
+  --statusbar-progress-bg: #e0e0e0;
+  --statusbar-progress-fill: #0066cc;
+  --statusbar-error-bg: #ffe0e0;
+  --statusbar-error-text: #cc0000;
+}
+
+.status-bar {
+  background: var(--statusbar-bg);
+  border-bottom: 1px solid var(--statusbar-border);
+  padding: 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-bar.error {
+  background: var(--statusbar-error-bg);
+}
+
+.status-bar-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-icon {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--statusbar-border);
+  border-top-color: var(--statusbar-progress-fill);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.status-text {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--statusbar-text);
+}
+
+.status-bar.error .status-text {
+  color: var(--statusbar-error-text);
+}
+
+.status-progress-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--statusbar-text-secondary);
+}
+
+.status-progress-bar {
+  height: 4px;
+  background: var(--statusbar-progress-bg);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.status-progress-fill {
+  height: 100%;
+  background: var(--statusbar-progress-fill);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.status-progress-fill.animated {
+  position: relative;
+  overflow: hidden;
+}
+
+.status-progress-fill.animated::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.3),
+    transparent
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
