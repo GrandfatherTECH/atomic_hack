@@ -124,8 +124,15 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 
         body {{
             margin: 0;
+<<<<<<< ours
             padding: 0;
             background: #ffffff;
+=======
+            padding: 32px 0;
+            background: #f5f7fb;
+            display: flex;
+            justify-content: center;
+>>>>>>> theirs
         }}
 
         .slides-container {{
@@ -133,6 +140,7 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
             flex-direction: column;
             align-items: center;
             gap: 0;
+<<<<<<< ours
         }}
 
         .slide {{
@@ -146,7 +154,29 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         }}
 
         .slide:last-child {{
+=======
+            width: 100%;
+        }}
+
+        .slide-page {{
+            width: {width}px;
+            height: {height}px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            page-break-after: always;
+            page-break-inside: avoid;
+            position: relative;
+            margin: 0 auto;
+        }}
+
+        .slide-page:last-child {{
+>>>>>>> theirs
             page-break-after: auto;
+        }}
+
+        .slide-page > * {{
+            width: 100%;
         }}
     </style>
 </head>
@@ -156,9 +186,9 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 </div>
 </body>
 </html>"""
-    
+
     slides_html = []
-    for slide_data in slides_data:
+    for idx, slide_data in enumerate(slides_data, start=1):
         html_content = slide_data.get("html", "")
         if not html_content:
             continue
@@ -168,7 +198,13 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         if body_match:
             html_content = body_match.group(1).strip()
 
+<<<<<<< ours
         slides_html.append(f'<div class="slide">{html_content}</div>')
+=======
+        slides_html.append(
+            f'<section class="slide-page" data-slide="{slide_data.get("order", idx)}">{html_content}</section>'
+        )
+>>>>>>> theirs
 
     if not slides_html:
         raise ValueError("No slide HTML content available for export")
