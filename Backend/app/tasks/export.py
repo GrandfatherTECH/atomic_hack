@@ -5,7 +5,6 @@ from playwright.sync_api import sync_playwright
 
 from app.core.config import Config
 from app.core.logger import setup_logger
-from app.tasks.analytics import generate_presentation_analytics
 
 logger = setup_logger(__name__)
 
@@ -90,11 +89,17 @@ def detect_slide_dimensions(slides_data: list) -> tuple[int, int]:
 
 
 def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
-    """Render HTML slides to PDF using Playwright"""
-    logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
+    """
+    Render HTML slides to PDF using Playwright
     
-    # Generate analytics
-    analytics_data = generate_presentation_analytics(None, slides_data)
+    Args:
+        slides_data: List of slide dictionaries with HTML content
+        output_path: Path where to save the PDF file
+        
+    Returns:
+        Path to the created PDF file
+    """
+    logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
     
     # Create temporary HTML file
     slide_width, slide_height = detect_slide_dimensions(slides_data)
@@ -143,33 +148,10 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         .slide:last-child {{
             page-break-after: auto;
         }}
-
-        .analytics-slide {
-            width: {width}px;
-            height: {height}px;
-            page-break-after: always;
-            page-break-inside: avoid;
-            position: relative;
-            overflow: visible;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: white;
-        }
-        .analytics-title {
-            font-size: 24px;
-            margin-bottom: 20px;
-        }
     </style>
 </head>
 <body>
 <div class="slides-container">
-<div class="analytics-slide">
-    <h2 class="analytics-title">Presentation Analytics</h2>
-    <img src="data:image/png;base64,{content_chart}" style="max-width: 90%; max-height: 70%;">
-</div>
 {slides_content}
 </div>
 </body>
@@ -195,7 +177,6 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         width=slide_width,
         height=slide_height,
         slides_content="\n".join(slides_html),
-        content_chart=analytics_data['charts']['content_distribution']
     )
     
     # Create temp HTML file
