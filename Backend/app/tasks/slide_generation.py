@@ -1,15 +1,12 @@
-"""
-Worker для генерации презентационных слайдов на основе структуры
-"""
+"""Worker для генерации презентационных слайдов на основе структуры."""
+
 import json
-import os
+import re
 from datetime import datetime
 from pathlib import Path
-from uuid import uuid4
-from typing import Dict, Any, Optional
+from typing import Any, Dict
 
 from app.core.logger import setup_logger
-from app.core.opensearch_client import opensearch_client
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
@@ -42,6 +39,75 @@ def update_generation_status(task_id: str, status: str, progress: float, message
 # REMOVED: get_relevant_context - no longer needed
 # Content is now taken directly from the structure, not from OpenSearch
 # OpenSearch was already used during structure generation
+
+CODE_BLOCK_PATTERN = re.compile(r"```(?:html)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+
+SLIDE_NUMBER_STYLE = """
+<style>
+.ai-slide-footer {
+    position: fixed;
+    right: 56px;
+    bottom: 48px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-family: 'Montserrat', 'Arial', sans-serif;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+}
+
+.ai-slide-footer span {
+    display: inline-block;
+    min-width: 48px;
+    text-align: center;
+}
+</style>
+"""
+
+
+def extract_html_from_response(response: str) -> str:
+    """Return cleaned HTML from LLM response, removing code blocks if present."""
+
+    if not response:
+        return ""
+
+    match = CODE_BLOCK_PATTERN.search(response)
+    if match:
+        return match.group(1).strip()
+
+    return response.strip()
+
+
+def inject_slide_number(html: str, slide_number: int) -> str:
+    """Append a styled footer with slide number if it is missing."""
+
+    if not html:
+        return html
+
+    if "ai-slide-footer" not in html.lower():
+        if "</head>" in html:
+            html = html.replace("</head>", f"{SLIDE_NUMBER_STYLE}</head>", 1)
+        else:
+            html = SLIDE_NUMBER_STYLE + html
+
+        footer_markup = (
+            "<div class=\"ai-slide-footer\">"
+            f"<span>{slide_number}</span>"
+            "</div>"
+        )
+
+        if "</body>" in html:
+            html = html.replace("</body>", f"{footer_markup}</body>", 1)
+        elif "</html>" in html:
+            html = html.replace("</html>", f"{footer_markup}</html>", 1)
+        else:
+            html += footer_markup
+
+    return html
 
 
 def load_template(template_id: int) -> str:
@@ -77,49 +143,40 @@ def generate_slide_html(
     template_html: str,
     slide_data: Dict[str, Any],
     generated_content: Dict[str, Any],
-    model: str
+    model: str,
 ) -> str:
-    """
-    Генерировать финальный HTML слайда, используя нейронку для заполнения шаблона
-    
-    Args:
-        template_html: HTML шаблон
-        slide_data: Данные о слайде из структуры
-        generated_content: Сгенерированный контент (заголовки, пункты и т.д.)
-        model: Модель для генерации
-    
-    Returns:
-        Готовый HTML слайда
-    """
-    # Создаем промпт для нейронки, чтобы она заполнила шаблон
-    system_prompt = """Ты - эксперт по созданию HTML презентаций. Заполни HTML шаблон данными.
+    """Generate final HTML for a slide by asking the LLM to fill the template."""
+
+    layout = slide_data.get("layout", "title_bullets")
+    attachment = slide_data.get("attachment_type", "none")
+    slide_title = generated_content.get("title") or slide_data.get("title", "")
+
+    system_prompt = """Ты — арт-директор по презентациям. Тебе передан готовый HTML-шаблон с позиционированием и стилями. Заполни его аккуратным текстом из структуры проекта.
 
 КРИТИЧЕСКИ ВАЖНО:
-1. Верни ТОЛЬКО HTML код
-2. Оберни HTML в ```html кодовый блок
-3. НЕ добавляй рассуждения или пояснения
-4. Сохраняй всю структуру, CSS классы и стили
-5. Замени placeholder тексты на реальный контент
+1. Верни ТОЛЬКО HTML код в блоке ```html
+2. Сохрани все существующие теги, атрибуты, CSS классы и inline-стили
+3. Не меняй размеры и позиционирование элементов, не добавляй новые абсолютные блоки
+4. Замени плейсхолдеры на содержательные тексты, используйте язык исходных данных
+5. Списки <li> дублируй по количеству пунктов, не добавляй пустые элементы
 
-Правила:
-- Найди элементы типа "Тема презентации", "Заголовок" и замени
-- Для списков дублируй <li> элементы по количеству пунктов
-- Если attachment_type != "none": добавь <div class="attachment-placeholder" data-type="[image|chart]"></div>
-- Сохраняй ВСЕ CSS классы"""
+Дополнительно:
+- Пиши короткие, емкие предложения (до 14 слов) в деловом стиле
+- Текст должен полностью помещаться в текущие блоки без визуального переполнения
+- Избегай повторов и общих фраз, добавляй конкретные факты из данных
+- Если требуется вложить изображение или диаграмму, добавь placeholder div с data-type
+"""
 
-    user_prompt = f"""ШАБЛОН:
-```html
-{template_html}
-```
-
-ДАННЫЕ:
-Заголовок: {generated_content.get('title', slide_data.get('title', ''))}
-Тип: {slide_data.get('layout', 'title_bullets')}
-Attachment: {slide_data.get('attachment_type', 'none')}
-
-{json.dumps(generated_content, ensure_ascii=False, indent=2)}
-
-Верни ```html блок с готовым слайдом."""
+    user_prompt = (
+        "ШАБЛОН:\n```html\n"
+        f"{template_html}\n```\n\n"
+        "ДАННЫЕ:\n"
+        f"Название слайда: {slide_title}\n"
+        f"Тип компоновки: {layout}\n"
+        f"Тип вложения: {attachment}\n\n"
+        f"{json.dumps(generated_content, ensure_ascii=False, indent=2)}\n\n"
+        "Верни единственный ```html блок с готовой разметкой без комментариев."
+    )
 
     try:
         logger.info(f"Generating HTML for slide using model {model}")
@@ -131,20 +188,22 @@ Attachment: {slide_data.get('attachment_type', 'none')}
             max_tokens=6000,
             use_fallback=True
         )
-        
+
         if not response or len(response.strip()) == 0:
             logger.warning("Received empty response from API, using template as fallback")
             return template_html
-        
-        # Очищаем - функция extract_from_code_blocks уже применена в viberouter
-        filled_html = response.strip()
-        
+
+        filled_html = extract_html_from_response(response)
+        if not filled_html:
+            logger.warning("LLM response did not contain HTML, using template as fallback")
+            return template_html
+
         # Проверяем, что получили валидный HTML
         if not any(marker in filled_html for marker in ["<html", "<div", "<body", "<!DOCTYPE"]):
             logger.warning("Response doesn't look like HTML, using template as fallback")
             logger.debug(f"Invalid HTML response (first 300 chars): {filled_html[:300]}")
             return template_html
-        
+
         logger.info("Successfully generated HTML slide")
         return filled_html
     
@@ -259,6 +318,8 @@ def generate_slide_content(
 - Будь кратким и информативным
 - Используй профессиональный язык
 - Все тексты на том же языке, что и контекст
+- Каждый пункт делай конкретным, до 18 слов, избегай общих формулировок
+- Сохраняй порядок идей из контента структуры
 - ВЕРНИ ТОЛЬКО JSON В КОДОВОМ БЛОКЕ, без рассуждений"""
 
     user_prompt = f"""ЗАГОЛОВОК: {slide_title}
@@ -399,7 +460,9 @@ def generate_presentation_slides(project_id: str):
                 generated_content,
                 model
             )
-            
+
+            final_html = inject_slide_number(final_html, idx + 1)
+
             # Сохраняем слайд
             slide_file = slide_dir / "slide.json"
             slide_content = {
