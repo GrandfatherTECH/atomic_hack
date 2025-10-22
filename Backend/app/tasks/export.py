@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -6,6 +7,85 @@ from app.core.config import Config
 from app.core.logger import setup_logger
 
 logger = setup_logger(__name__)
+
+def detect_slide_dimensions(slides_data: list) -> tuple[int, int]:
+    """Infer slide dimensions from HTML content, falling back to 1280x720."""
+
+    min_dimension = 400
+    best_dimensions: tuple[int, int] | None = None
+    max_area = 0
+
+    # Patterns for style attributes like style="... width: 1440px; height: 810px; ..."
+    style_size_patterns = [
+        re.compile(
+            r"style\s*=\s*['\"]([^'\"]*width\s*:\s*(\d{3,4})px[^'\"]*height\s*:\s*(\d{3,4})px[^'\"]*)['\"]",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"style\s*=\s*['\"]([^'\"]*height\s*:\s*(\d{3,4})px[^'\"]*width\s*:\s*(\d{3,4})px[^'\"]*)['\"]",
+            re.IGNORECASE,
+        ),
+    ]
+
+    # Patterns for attributes like width="1440" height="810"
+    attribute_size_patterns = [
+        re.compile(
+            r"width\s*=\s*['\"](\d{3,4})['\"][^>]*height\s*=\s*['\"](\d{3,4})['\"]",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"height\s*=\s*['\"](\d{3,4})['\"][^>]*width\s*=\s*['\"](\d{3,4})['\"]",
+            re.IGNORECASE,
+        ),
+    ]
+
+    def consider_candidate(width: int, height: int):
+        nonlocal best_dimensions, max_area
+        if width < min_dimension or height < min_dimension:
+            return
+
+        area = width * height
+        if area > max_area:
+            max_area = area
+            best_dimensions = (width, height)
+
+    for slide in slides_data:
+        html_content = slide.get("html", "") if isinstance(slide, dict) else ""
+        if not html_content:
+            continue
+
+        for pattern in style_size_patterns:
+            for match in pattern.finditer(html_content):
+                # Pattern captures the entire style attribute in group 1; the numeric values are in group 2 and 3
+                width = int(match.group(2))
+                height = int(match.group(3))
+                consider_candidate(width, height)
+                if best_dimensions:
+                    break
+            if best_dimensions:
+                break
+
+        if best_dimensions:
+            break
+
+        for pattern in attribute_size_patterns:
+            for match in pattern.finditer(html_content):
+                width = int(match.group(1))
+                height = int(match.group(2))
+                consider_candidate(width, height)
+                if best_dimensions:
+                    break
+            if best_dimensions:
+                break
+
+        if best_dimensions:
+            break
+
+    if best_dimensions:
+        return best_dimensions
+
+    return 1280, 720
+
 
 
 def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
@@ -22,6 +102,9 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
     
     # Create temporary HTML file
+    slide_width, slide_height = detect_slide_dimensions(slides_data)
+    logger.info(f"Using slide dimensions {slide_width}x{slide_height} for PDF export")
+
     html_template = """<!DOCTYPE html>
 <html>
 <head>
@@ -29,7 +112,7 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     <title>Presentation</title>
     <style>
         @page {{
-            size: 1280px 720px;
+            size: {width}px {height}px;
             margin: 0;
         }}
         
@@ -42,15 +125,23 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         body {{
             margin: 0;
             padding: 0;
+            background: #ffffff;
+        }}
+        .slides-container {{
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0;
         }}
         
         .slide {{
-            width: 1280px;
-            height: 720px;
+           width: {width}px;
+            height: {height}px;
             page-break-after: always;
             page-break-inside: avoid;
             position: relative;
-            overflow: hidden;
+             overflow: visible;
+            margin: 0 auto;
         }}
         
         .slide:last-child {{
@@ -59,16 +150,32 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     </style>
 </head>
 <body>
+<div class="slides-container">
 {slides_content}
+</div>
 </body>
 </html>"""
     
     slides_html = []
     for slide_data in slides_data:
         html_content = slide_data.get("html", "")
+        if not html_content:
+            continue
+
+        html_content = html_content.strip()
+        body_match = re.search(r"<body[^>]*>(.*?)</body>", html_content, re.IGNORECASE | re.DOTALL)
+        if body_match:
+            html_content = body_match.group(1).strip()
         slides_html.append(f'<div class="slide">{html_content}</div>')
-    
-    full_html = html_template.format(slides_content="\n".join(slides_html))
+        if not slides_html:
+            raise ValueError("No slide HTML content available for export")
+
+    full_html = html_template.format(
+        width=slide_width,
+        height=slide_height,
+        slides_content="\n".join(slides_html),
+    )
+
     
     # Create temp HTML file
     temp_html = output_path.parent / "temp_presentation.html"
@@ -80,6 +187,7 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
+            page.set_viewport_size({"width": slide_width, "height": slide_height})
             page.set_viewport_size({"width": 1280, "height": 720})
             page.goto(f"file://{temp_html.absolute()}")
             
@@ -89,14 +197,16 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
             # Generate PDF
             page.pdf(
                 path=str(output_path),
-               width="1280px",
-                height="720px",
+                 width=f"{slide_width}px",
+                height=f"{slide_height}px",
                 margin={
                     "top": "0",
                     "bottom": "0",
                     "left": "0",
                     "right": "0",
                 },
+            
+               
                 print_background=True,
                 prefer_css_page_size=True,
                 scale=1.0,
