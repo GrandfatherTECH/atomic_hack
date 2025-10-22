@@ -148,6 +148,10 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         .slide:last-child {{
             page-break-after: auto;
         }}
+
+        .slide-page > * {{
+            width: 100%;
+        }}
     </style>
 </head>
 <body>
@@ -156,9 +160,9 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 </div>
 </body>
 </html>"""
-    
+
     slides_html = []
-    for slide_data in slides_data:
+    for idx, slide_data in enumerate(slides_data, start=1):
         html_content = slide_data.get("html", "")
         if not html_content:
             continue
@@ -168,7 +172,9 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         if body_match:
             html_content = body_match.group(1).strip()
 
-        slides_html.append(f'<div class="slide">{html_content}</div>')
+        slides_html.append(
+            f'<section class="slide-page" data-slide="{slide_data.get("order", idx)}">{html_content}</section>'
+        )
 
     if not slides_html:
         raise ValueError("No slide HTML content available for export")
