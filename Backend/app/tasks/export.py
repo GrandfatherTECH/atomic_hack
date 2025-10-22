@@ -187,7 +187,6 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
-            page.set_viewport_size({"width": 1280, "height": 720})
             page.goto(f"file://{temp_html.absolute()}")
             
             # Wait for content to load
@@ -196,14 +195,8 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
             # Generate PDF
             page.pdf(
                 path=str(output_path),
-               width="1280px",
-                height="720px",
-                margin={
-                    "top": "0",
-                    "bottom": "0",
-                    "left": "0",
-                    "right": "0",
-                },
+                format="A4",
+                landscape=True,
                 print_background=True,
                 prefer_css_page_size=True
             )
