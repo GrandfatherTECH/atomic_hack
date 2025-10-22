@@ -46,7 +46,7 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         
         .slide {{
             width: 1280px;
-            height: 720px;
+            height: 1px;
             page-break-after: always;
             page-break-inside: avoid;
             position: relative;
