@@ -2,51 +2,27 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
 import os
-from pathlib import Path
+from ..api.routes.structure import export_json_structure
 from ..core.config import Config
 
 
-def generate_plots(structure_data, project_id):
-    """Generate plots from chart datasets in presentation structure"""
+def generate_plots():
 
     datasets = []
-    slide_ids = []
 
-    # Only generate plots for slides that explicitly request charts
-    for slide in structure_data.get('slides', []):
-        if (slide.get('layout') == 'chart' or slide.get('attachment_type') == 'chart') and 'chart_dataset' in slide:
-            datasets.append(slide['chart_dataset'])
-            slide_ids.append(slide['id'])
+    #looking for chart datasets
+    for slides in export_json_structure:
+        if 'chart_dataset' in slides:
+            datasets.append(slides['chart_dataset'])
 
-    if not datasets:
-        return []
+    #converting the datasets into pandas
+    dfs = []
+    for i in datasets:
+        dfs.append(pd.DataFrame(i))
 
-    # Create plots directory
-    plots_dir = Path(Config.PROJECTS_DIR) / project_id / "slides" / "plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(len(dfs)):
+        plt.figure(figsize=(8, 6))
+        sns.displot(data=dfs[i], x=dfs[i][0], y=dfs[i][1])
+        plt.savefig(f"../static/plots")
 
-    generated_files = []
-
-    # Generate plot for each dataset
-    for i, (dataset, slide_id) in enumerate(zip(datasets, slide_ids)):
-        df = pd.DataFrame(dataset)
-
-        plt.figure(figsize=(10, 6))
-        sns.set_style("whitegrid")
-
-        # Create plot based on first two columns
-        cols = df.columns.tolist()
-        if len(cols) >= 2:
-            sns.barplot(x=cols[0], y=cols[1], data=df)
-            plt.xticks(rotation=45)
-
-            # Save plot with unique name
-            plot_path = plots_dir / f"chart_{slide_id}.png"
-            plt.savefig(plot_path, bbox_inches='tight', dpi=300)
-            plt.close()
-
-            generated_files.append((slide_id, plot_path))
-
-    return generated_files
-
-
+    
