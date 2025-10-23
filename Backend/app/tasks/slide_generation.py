@@ -11,6 +11,7 @@ from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
+from .analytics import generate_plots
 
 logger = setup_logger(__name__)
 
@@ -100,33 +101,43 @@ def inject_visual_component(html: str, visual_markup: str) -> str:
     if not html or not visual_markup:
         return html
 
+    # Look for designated data-visual-slot div
     match = VISUAL_SLOT_PATTERN.search(html)
     if match:
         start, end = match.span(2)
         return html[:start] + visual_markup + html[end:]
 
-    if "</body>" in html:
-        return html.replace("</body>", f"{visual_markup}</body>", 1)
-
-    if "</html>" in html:
-        return html.replace("</html>", f"{visual_markup}</html>", 1)
-
-    return html + visual_markup
+    # If no visual slot found, don't inject the visual
+    return html
 
 
 def build_chart_markup(generated_content: Dict[str, Any]) -> Optional[str]:
-    """Create a simple bar chart representation from generated JSON content."""
+    """Create chart representation from generated content."""
 
+    # Only build chart if explicitly requested
     if not isinstance(generated_content, dict):
         return None
 
-    chart_payload: Dict[str, Any]
-    if "chart" in generated_content and isinstance(generated_content["chart"], dict):
-        chart_payload = generated_content["chart"]
-    else:
-        chart_payload = generated_content
+    # Check if this is meant to be a chart slide
+    if generated_content.get("layout") != "chart" and generated_content.get("attachment_type") != "chart":
+        return None
 
-    data_points = chart_payload.get("data")
+    # If we have a generated chart image, use it
+    if "chart_image" in generated_content:
+        styles = """
+        <style>
+        .chart-container { width: 100%; text-align: center; }
+        .chart-container img { max-width: 100%; height: auto; }
+        </style>
+        """
+        return f"""
+        <div class="chart-container">
+            {styles}
+            <img src="{generated_content['chart_image']}" alt="Generated Chart">
+        </div>
+        """
+
+    data_points = generated_content.get("data")
     if not isinstance(data_points, Iterable) or isinstance(data_points, (str, bytes)):
         return None
 
@@ -154,8 +165,8 @@ def build_chart_markup(generated_content: Dict[str, Any]) -> Optional[str]:
     if max_value <= 0:
         return None
 
-    unit = chart_payload.get("unit")
-    chart_title = escape(str(chart_payload.get("title", "Диаграмма")))
+    unit = generated_content.get("unit")
+    chart_title = escape(str(generated_content.get("title", "Диаграмма")))
 
     bars_html = []
     for point in processed_points:
@@ -374,11 +385,12 @@ def generate_slide_html(
 
         final_html = filled_html
 
-        if layout_type == "chart":
+        # Only inject visuals if explicitly requested in slide_data
+        if slide_data.get("layout") == "chart" or slide_data.get("attachment_type") == "chart":
             chart_markup = build_chart_markup(generated_content)
             if chart_markup:
                 final_html = inject_visual_component(final_html, chart_markup)
-        elif layout_type == "diagram":
+        elif slide_data.get("layout") == "diagram":
             diagram_markup = build_diagram_markup(generated_content)
             if diagram_markup:
                 final_html = inject_visual_component(final_html, diagram_markup)
@@ -614,6 +626,10 @@ def generate_presentation_slides(project_id: str):
         slides_dir = Config.PROJECTS_DIR / project_id / "slides"
         slides_dir.mkdir(parents=True, exist_ok=True)
         
+        # Generate charts before slide generation
+        chart_files = generate_plots(structure, project_id)
+        chart_map = dict(chart_files)  # Map slide_id to chart file path
+        
         # 4. Генерируем каждый слайд по очереди
         total_slides = len(slides)
         
@@ -642,6 +658,10 @@ def generate_presentation_slides(project_id: str):
             # Загружаем шаблон
             template_id = slide_data.get("template", 3)
             template_html = load_template(template_id)
+            
+            # Inject chart image path if available
+            if slide_data.get("attachment_type") == "chart" and slide_data["id"] in chart_map:
+                generated_content["chart_image"] = str(chart_map[slide_data["id"]])
             
             # Генерируем финальный HTML
             final_html = generate_slide_html(
