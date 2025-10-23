@@ -11,7 +11,7 @@
     body {
       margin: 0;
       font-family: 'Montserrat', 'Arial', sans-serif;
-      background: #e2e8f0;
+      background: transparent;
       color: #0f172a;
     }
 
@@ -30,12 +30,12 @@
       flex-direction: column;
       gap: 36px;
       padding: 82px 104px 88px 104px;
-      margin: 56px 72px;
-      height: calc(100% - 112px);
-      background: linear-gradient(135deg, rgba(248, 250, 252, 0.84) 0%, rgba(241, 245, 249, 0.7) 100%);
-      border-radius: 40px;
-      box-shadow: 0 32px 80px rgba(15, 23, 42, 0.22);
-      backdrop-filter: blur(6px);
+      margin: 0;
+      height: 100%;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
     }
 
     .slide-header {
@@ -154,8 +154,8 @@
   <div class="slide" data-template="rosatom">
     <div class="slide-inner">
       <header class="slide-header">
-        <p class="slide-subtitle">Структура презентации</p>
-        <h1 class="slide-title">Требования по заполнению ключевых разделов презентации</h1>
+        <p class="slide-subtitle">{{SLIDE_SUBTITLE}}</p>
+        <h1 class="slide-title">{{SLIDE_TITLE}}</h1>
       </header>
       <section class="slide-table">
         <div class="table-scroll">
@@ -168,27 +168,13 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td class="table-label">1</td>
-                <td class="table-label">Резюме проекта</td>
-                <td>Сформулируйте стратегическую цель, ожидаемый эффект, срок реализации и ответственных исполнителей.</td>
-              </tr>
-              <tr>
-                <td class="table-label">2</td>
-                <td class="table-label">Описание проекта</td>
-                <td>Подробно опишите ключевые этапы, технологии и ресурсы. Укажите зависимости и критические факторы успеха.</td>
-              </tr>
-              <tr>
-                <td class="table-label">3</td>
-                <td class="table-label">Экономика и эффекты</td>
-                <td>Покажите финансовую модель, инвестиционные потребности, ожидаемые показатели и чувствительность к рискам.</td>
-              </tr>
+              {{TABLE_ROWS}}
             </tbody>
           </table>
         </div>
-        <div class="table-note">Дополняйте таблицу новыми строками по мере необходимости, сохраняя читаемость и структурированность информации.</div>
+        <div class="table-note">{{TABLE_NOTE}}</div>
       </section>
-      <div class="slide-footer">Источник: внутренняя методика подготовки презентаций ГК «Росатом»</div>
+      <div class="slide-footer">{{FOOTER_NOTE}}</div>
     </div>
   </div>
 </body>

@@ -159,8 +159,8 @@ export default function SlidesPage() {
 
             {/* New format: HTML slides */}
             {slide.html ? (
-              <div className="slide-preview-container">
-                <div 
+              <div className="slide-preview-container html-slide">
+                <div
                   className="slide-html-preview"
                   dangerouslySetInnerHTML={{ __html: slide.html }}
                 />
