@@ -26,7 +26,6 @@ class SlideGenerated(BaseModel):
     attachment_type: Literal["none", "image", "chart"] = "none"
     generated_content: Dict[str, Any]  # JSON с контентом от нейронки
     html: str  # Готовый HTML слайда
-    visualization: Optional[Dict[str, Any]] = None
     status: Literal["generating", "generated", "error"] = "generated"
     generated_at: Optional[str] = None
     error_message: Optional[str] = None

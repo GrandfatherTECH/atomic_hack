@@ -73,7 +73,6 @@ async def get_slides_with_variants(project_id: str):
                     "template": slide_data.get("template", 3),
                     "attachment_type": slide_data.get("attachment_type", "none"),
                     "html": slide_data.get("html", ""),
-                    "visualization": slide_data.get("visualization"),
                     "status": slide_data.get("status", "generated"),
                     "generated_at": slide_data.get("generated_at")
                 })

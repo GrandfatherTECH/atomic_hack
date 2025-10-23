@@ -138,6 +138,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--spacing-lg);
+  top: 20px;
 }
 
 .slide-html-preview > div {
@@ -151,7 +152,6 @@
   display: flex;
   gap: var(--spacing-sm);
   background-color: var(--color-bg-secondary);
-  margin-top: var(--spacing-md);
 }
 
 .slide-status {
