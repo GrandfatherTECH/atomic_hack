@@ -390,33 +390,22 @@ def inject_chart_into_html(html: str, chart_path: Path) -> str:
         # Look for the Russian placeholder text
         placeholder = "Добавьте диаграмму"
         if placeholder not in html:
-            # Also check for div with data-visual-slot
-            if '<div class="slide-visual" data-visual-slot' not in html:
-                return html
+            return html
             
         # Read chart image
         with open(chart_path, "rb") as f:
             chart_data = base64.b64encode(f.read()).decode()
             
-        # Create image HTML with proper styling
+        # Create image HTML
         chart_html = f"""
         <div class="slide-visual" data-visual-slot="chart">
             <img src="data:image/png;base64,{chart_data}" 
-                 alt="Chart" 
-                 style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                 alt="Chart" style="max-width: 100%; max-height: 100%; object-fit: contain;">
         </div>
         """
         
-        # Replace placeholder or update existing div
-        if placeholder in html:
-            return html.replace(placeholder, chart_html)
-        else:
-            return re.sub(
-                r'<div class="slide-visual" data-visual-slot.*?</div>',
-                chart_html,
-                html,
-                flags=re.DOTALL
-            )
+        # Replace placeholder with chart
+        return html.replace(placeholder, chart_html)
         
     except Exception as e:
         logger.error(f"Failed to inject chart: {str(e)}")

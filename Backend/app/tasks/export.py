@@ -158,27 +158,9 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     """Render HTML slides to PDF using Playwright"""
     logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
     
+    # Create temporary HTML file
     slide_width, slide_height = detect_slide_dimensions(slides_data)
     logger.info(f"Using slide dimensions {slide_width}x{slide_height} for PDF export")
-
-    # Add support for charts and images
-    extra_styles = """
-        .slide-visual {
-            width: 100%;
-            height: auto;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            max-height: 70vh;
-        }
-        
-        .slide-visual img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-            height: auto;
-        }
-    """
 
     html_template = """<!DOCTYPE html>
 <html>
@@ -186,16 +168,30 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     <meta charset="UTF-8">
     <title>Presentation</title>
     <style>
-        @page {{ size: {width}px {height}px; margin: 0; }}
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{ margin: 0; padding: 0; background: #ffffff; }}
-        {extra_styles}
+        @page {{
+            size: {width}px {height}px;
+            margin: 0;
+        }}
+
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }}
+
+        body {{
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+        }}
+
         .slides-container {{
             display: flex;
             flex-direction: column;
             align-items: center;
             gap: 0;
         }}
+
         .slide {{
             width: {width}px;
             height: {height}px;
@@ -205,7 +201,25 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
             overflow: visible;
             margin: 0 auto;
         }}
-        .slide:last-child {{ page-break-after: auto; }}
+
+        .slide:last-child {{
+            page-break-after: auto;
+        }}
+        
+        /* Add support for chart images */
+        .slide-visual {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .slide-visual img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
     </style>
 </head>
 <body>
@@ -214,46 +228,39 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 </div>
 </body>
 </html>"""
-
+    
     slides_html = []
     style_pattern = re.compile(r"<style[^>]*>.*?</style>", re.IGNORECASE | re.DOTALL)
 
     for slide_data in slides_data:
-        try:
-            html_content = slide_data.get("html", "")
-            if not html_content:
-                continue
-
-            html_content = html_content.strip()
-
-            # Extract styles
-            styles = style_pattern.findall(html_content)
-            html_without_styles = style_pattern.sub("", html_content)
-
-            # Extract body content
-            body_match = re.search(r"<body[^>]*>(.*?)</body>", html_without_styles, re.IGNORECASE | re.DOTALL)
-            body_content = body_match.group(1).strip() if body_match else html_without_styles.strip()
-
-            # Combine styles and content
-            combined_html = "\n".join(styles + [body_content]) if styles else body_content
-            
-            # Enhance typography for better PDF rendering
-            combined_html = enhance_typography_for_pdf(combined_html)
-
-            slides_html.append(f'<div class="slide">{combined_html}</div>')
-            
-        except Exception as e:
-            logger.error(f"Error processing slide HTML: {str(e)}")
+        html_content = slide_data.get("html", "")
+        if not html_content:
             continue
 
-    if not slides_html:
-        raise ValueError("No valid slide HTML content available for export")
+        html_content = html_content.strip()
 
-    # Format template with all components
+        # Extract style declarations so typography and layout rules are kept
+        styles = style_pattern.findall(html_content)
+        html_without_styles = style_pattern.sub("", html_content)
+
+        body_match = re.search(r"<body[^>]*>(.*?)</body>", html_without_styles, re.IGNORECASE | re.DOTALL)
+        if body_match:
+            body_content = body_match.group(1).strip()
+        else:
+            # Use entire snippet when <body> tag is absent
+            body_content = html_without_styles.strip()
+
+        combined_html = "\n".join(styles + [body_content]) if styles else body_content
+        combined_html = enhance_typography_for_pdf(combined_html)
+
+        slides_html.append(f'<div class="slide">{combined_html}</div>')
+
+    if not slides_html:
+        raise ValueError("No slide HTML content available for export")
+
     full_html = html_template.format(
         width=slide_width,
         height=slide_height,
-        extra_styles=extra_styles,
         slides_content="\n".join(slides_html)
     )
     
@@ -262,25 +269,28 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     with open(temp_html, "w", encoding="utf-8") as f:
         f.write(full_html)
     
-    # Render PDF with more time for loading
+    # Render to PDF with Playwright
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            page = browser.new_page(viewport={'width': slide_width, 'height': slide_height})
-            
-            # Load page with longer timeout
-            page.goto(f"file://{temp_html.absolute()}", wait_until="networkidle", timeout=30000)
-            
-            # Additional wait for images
-            page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(1000)  # Extra 1s for any lazy loading
+            page = browser.new_page()
+            page.set_viewport_size({"width": slide_width, "height": slide_height})
+            page.goto(f"file://{temp_html.absolute()}")
 
-            # Generate PDF with improved settings
+            # Wait for content to load
+            page.wait_for_load_state("networkidle")
+
+            # Generate PDF
             page.pdf(
                 path=str(output_path),
                 width=f"{slide_width}px",
                 height=f"{slide_height}px",
-                margin={'top': '0', 'bottom': '0', 'left': '0', 'right': '0'},
+                margin={
+                    "top": "0",
+                    "bottom": "0",
+                    "left": "0",
+                    "right": "0",
+                },
                 print_background=True,
                 prefer_css_page_size=True,
                 scale=1,
