@@ -52,22 +52,21 @@ def generate_plots_from_structure(structure_data, project_id):
             else:
                 continue
             
-            # Create the plot - using displot as per original intention
+            # Create the plot
+            plt.figure(figsize=(10, 6))
+            
+            # Use displot if we have x and y columns, otherwise use a simple plot
             if len(df.columns) >= 2:
                 # Use the first two columns for x and y
                 x_col = df.columns[0]
                 y_col = df.columns[1]
-                plt.figure(figsize=(10, 6))
-                sns.displot(data=df, x=x_col, y=y_col)
+                sns.scatterplot(data=df, x=x_col, y=y_col)
+            elif len(df.columns) == 1:
+                # If there's only one column, use it for a simple plot
+                col = df.columns[0]
+                sns.histplot(data=df, x=col)
             else:
-                plt.figure(figsize=(10, 6))
-                # If there's only one column, use it for a histogram
-                col = df.columns[0] if len(df.columns) > 0 else df.index
-                if col in df.columns:
-                    sns.histplot(data=df, x=col)
-                else:
-                    # If there's no named column, just use the dataframe itself
-                    sns.histplot(data=df)
+                continue
             
             # Save the plot
             plot_path = plots_dir / f"plot_{slide_id}_{i}.png"
