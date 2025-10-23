@@ -2,10 +2,9 @@
 
 import json
 import re
-from collections import defaultdict, deque
 from datetime import datetime
-from html import escape
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict
 
 from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
@@ -41,289 +40,30 @@ def update_generation_status(task_id: str, status: str, progress: float, message
 # Content is now taken directly from the structure, not from OpenSearch
 # OpenSearch was already used during structure generation
 
-BASE_SLIDE_STYLE = """
+CODE_BLOCK_PATTERN = re.compile(r"```(?:html)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+
+SLIDE_NUMBER_STYLE = """
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    font-family: 'Montserrat', 'Segoe UI', sans-serif;
-    background: #f8fafc;
-    color: #0f172a;
-}
-
-.ai-slide {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-    padding: 72px 88px;
-    background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
-    border-radius: 32px;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
-    overflow: hidden;
-}
-
-.ai-slide-header h1 {
-    margin: 0;
-    font-size: 52px;
-    line-height: 1.1;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-}
-
-.ai-slide-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.ai-slide-body p {
-    margin: 0;
-    font-size: 28px;
-    line-height: 1.5;
-    color: #1e293b;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.ai-paragraphs {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    min-width: 0;
-}
-
-.ai-bullets {
-    list-style: disc;
-    padding-left: 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    margin: 0;
-}
-
-.ai-bullets li {
-    font-size: 28px;
-    line-height: 1.45;
-    color: #1f2937;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.ai-two-column {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    gap: 28px;
-    align-items: stretch;
-}
-
-.ai-column {
-    background: rgba(226, 232, 240, 0.65);
-    border-radius: 24px;
-    padding: 28px 32px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    min-height: 0;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.ai-column h3 {
-    margin: 0;
-    font-size: 30px;
-    line-height: 1.3;
-    color: #0f172a;
-}
-
-.ai-column ul {
-    padding-left: 20px;
-}
-
-.ai-column li {
-    font-size: 26px;
-}
-
-.ai-diagram {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.ai-diagram-step {
-    display: flex;
-    align-items: stretch;
-    gap: 20px;
-}
-
-.ai-diagram-index {
-    flex-shrink: 0;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: #2563eb;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 22px;
-}
-
-.ai-diagram-card {
-    flex: 1;
-    padding: 24px 28px;
-    border-radius: 24px;
-    background: rgba(191, 219, 254, 0.9);
-    box-shadow: 0 16px 40px rgba(37, 99, 235, 0.18);
-    font-size: 26px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.ai-diagram-connector {
-    align-self: center;
-    width: 2px;
-    height: 28px;
-    background: linear-gradient(180deg, rgba(37, 99, 235, 0.45), rgba(59, 130, 246, 0));
-    margin-left: 24px;
-}
-
-.ai-chart {
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-}
-
-.ai-chart-row {
-    display: flex;
-    gap: 24px;
-    align-items: stretch;
-}
-
-.ai-chart-info {
-    flex: 0 0 320px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-}
-
-.ai-chart-label {
-    font-size: 28px;
-    font-weight: 600;
-    color: #0f172a;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.ai-chart-comment {
-    font-size: 24px;
-    line-height: 1.4;
-    color: #475569;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.ai-chart-bar-wrap {
-    flex: 1;
-    background: rgba(148, 163, 184, 0.25);
-    border-radius: 999px;
-    padding: 10px;
-    display: flex;
-    align-items: center;
-}
-
-.ai-chart-bar {
-    position: relative;
-    min-height: 56px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-right: 24px;
-    color: #ffffff;
-    font-weight: 600;
-    font-size: 24px;
-    width: 8%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ai-chart-bar.negative {
-    justify-content: flex-start;
-    padding-left: 24px;
-    padding-right: 16px;
-    background: linear-gradient(90deg, #f97316 0%, #ef4444 100%);
-}
-
-.ai-chart-bar.zero {
-    justify-content: center;
-    padding: 0 20px;
-    background: rgba(15, 23, 42, 0.16);
-    color: #0f172a;
-}
-
-.ai-chart-value {
-    font-variant-numeric: tabular-nums;
-    width: 100%;
-    text-align: right;
-}
-
-.ai-chart-bar.negative .ai-chart-value {
-    text-align: left;
-}
-
-.ai-chart-bar.zero .ai-chart-value {
-    text-align: center;
-}
-
-.ai-chart-unit {
-    margin-left: 4px;
-    font-size: 0.8em;
-    opacity: 0.8;
-}
-
-.ai-chart-empty {
-    font-size: 26px;
-    color: #475569;
-}
-
 .ai-slide-footer {
-    margin-top: auto;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 12px;
-    font-size: 22px;
-    color: #475569;
-    flex-wrap: wrap;
+    position: fixed;
+    right: 56px;
+    bottom: 48px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-family: 'Montserrat', 'Arial', sans-serif;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
 }
 
 .ai-slide-footer span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 22px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.08);
-    min-width: 56px;
-    font-weight: 600;
+    display: inline-block;
+    min-width: 48px;
+    text-align: center;
 }
 </style>
 """
@@ -339,501 +79,151 @@ FOOTER_BLOCK_PATTERN = re.compile(
 )
 
 
-def format_number(value: Any) -> str:
-    """Format numeric values with trimmed decimals for display."""
+def extract_html_from_response(response: str) -> str:
+    """Return cleaned HTML from LLM response, removing code blocks if present."""
 
-    try:
-        if isinstance(value, bool):
-            return "1" if value else "0"
-        if isinstance(value, int):
-            return str(value)
-        if isinstance(value, float):
-            if abs(value - round(value)) < 1e-6:
-                return str(int(round(value)))
-            return f"{value:.2f}".rstrip("0").rstrip(".")
-    except Exception:
-        pass
-
-    return str(value)
-
-
-def sanitize_text(value: Any) -> str:
-    """Escape HTML characters and preserve intentional line breaks."""
-
-    if value is None:
+    if not response:
         return ""
 
-    if isinstance(value, (int, float)):
-        text = format_number(value)
+    match = CODE_BLOCK_PATTERN.search(response)
+    if match:
+        return match.group(1).strip()
+
+    return response.strip()
+
+
+def inject_slide_number(html: str, slide_number: int) -> str:
+    """Append a styled footer with slide number, deduplicating prior inserts."""
+
+    if not html:
+        return html
+
+    # Remove any legacy footers so JSON doesn't accumulate duplicates
+    html = FOOTER_STYLE_PATTERN.sub("", html)
+    html = FOOTER_BLOCK_PATTERN.sub("", html)
+
+    if "</head>" in html:
+        html = html.replace("</head>", f"{SLIDE_NUMBER_STYLE}</head>", 1)
     else:
-        text = str(value)
-
-    return escape(text).replace("\n", "<br/>").strip()
-
-
-def ensure_list(value: Any) -> List[Any]:
-    """Coerce value to list while preserving nested items."""
-
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return list(value)
-    if isinstance(value, tuple):
-        return list(value)
-    return [value]
-
-
-def normalize_text_list(value: Any) -> List[str]:
-    """Return a list of non-empty text fragments."""
-
-    normalized: List[str] = []
-    for item in ensure_list(value):
-        if item is None:
-            continue
-        text = str(item).strip()
-        if text:
-            normalized.append(text)
-    return normalized
-
-
-def parse_numeric_value(value: Any):
-    """Parse numeric values from strings, returning float or None."""
-
-    if isinstance(value, (int, float)):
-        return float(value)
-
-    if isinstance(value, str):
-        normalized = value.replace(",", ".")
-        match = re.search(r"[-+]?\d*\.?\d+", normalized)
-        if match:
-            try:
-                return float(match.group(0))
-            except ValueError:
-                return None
-
-    return None
-
-
-def order_diagram_nodes(nodes: List[Dict[str, Any]], connections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Return nodes sorted according to connections, preserving originals as fallback."""
-
-    if not nodes:
-        return []
-
-    id_map: Dict[str, Dict[str, Any]] = {}
-    for idx, node in enumerate(nodes):
-        node_id = node.get("id") or node.get("label") or idx
-        node_id_str = str(node_id)
-        enriched = dict(node)
-        enriched["id"] = node_id_str
-        id_map[node_id_str] = enriched
-
-    adjacency: defaultdict[str, set[str]] = defaultdict(set)
-    indegree: Dict[str, int] = {node_id: 0 for node_id in id_map}
-
-    for connection in connections:
-        src = connection.get("from") or connection.get("source") or connection.get("start")
-        dst = connection.get("to") or connection.get("target") or connection.get("end")
-        if src is None or dst is None:
-            continue
-
-        src_id = str(src)
-        dst_id = str(dst)
-
-        if src_id not in id_map or dst_id not in id_map:
-            continue
-
-        if dst_id not in adjacency[src_id]:
-            adjacency[src_id].add(dst_id)
-            indegree[dst_id] += 1
-
-    queue: deque[str] = deque([node_id for node_id, deg in indegree.items() if deg == 0])
-    ordered_ids: List[str] = []
-    visited: set[str] = set()
-
-    while queue:
-        node_id = queue.popleft()
-        if node_id in visited:
-            continue
-        visited.add(node_id)
-        ordered_ids.append(node_id)
-
-        for neighbor in adjacency.get(node_id, set()):
-            indegree[neighbor] -= 1
-            if indegree[neighbor] <= 0:
-                queue.append(neighbor)
-
-    for node_id in id_map:
-        if node_id not in visited:
-            ordered_ids.append(node_id)
-
-    return [id_map[node_id] for node_id in ordered_ids]
-
-
-def convert_content_to_layout_model(
-    layout: str,
-    generated_content: Dict[str, Any],
-    slide_data: Dict[str, Any],
-) -> Dict[str, Any]:
-    """Normalize generated content to a structured representation for rendering."""
-
-    fallback_content = slide_data.get("content", [])
-    layout = layout or "title_bullets"
-
-    if layout == "title_bullets":
-        bullets = normalize_text_list(
-            generated_content.get("bullets") or generated_content.get("content")
-        )
-        if not bullets:
-            bullets = normalize_text_list(fallback_content)
-
-        notes = normalize_text_list(
-            generated_content.get("notes")
-            or generated_content.get("summary")
-            or generated_content.get("insights")
-        )
-
-        return {
-            "bullets": bullets,
-            "notes": notes,
-        }
-
-    if layout == "two_column":
-        left_src = generated_content.get("left_column") or {}
-        right_src = generated_content.get("right_column") or {}
-
-        left_items = normalize_text_list(left_src.get("items") or left_src.get("content"))
-        right_items = normalize_text_list(right_src.get("items") or right_src.get("content"))
-
-        if not left_items and not right_items:
-            fallback_items = normalize_text_list(fallback_content)
-            split_index = max(1, len(fallback_items) // 2) if fallback_items else 0
-            left_items = fallback_items[:split_index]
-            right_items = fallback_items[split_index:]
-
-        return {
-            "columns": [
-                {
-                    "header": left_src.get("header") or "Ключевые факты",
-                    "items": left_items,
-                },
-                {
-                    "header": right_src.get("header") or "Подробности",
-                    "items": right_items,
-                },
-            ],
-            "notes": normalize_text_list(
-                generated_content.get("notes")
-                or generated_content.get("summary")
-                or generated_content.get("insights")
-            ),
-        }
-
-    if layout == "chart":
-        data_items = generated_content.get("data")
-        if not isinstance(data_items, list) or not data_items:
-            data_items = [
-                {"label": item, "value": parse_numeric_value(item) or 0.0, "comment": ""}
-                for item in normalize_text_list(fallback_content)
-            ]
-
-        rows = []
-        max_magnitude = 0.0
-        for idx, item in enumerate(data_items):
-            if isinstance(item, dict):
-                label = item.get("label") or item.get("title") or f"Показатель {idx + 1}"
-                comment = item.get("comment") or item.get("description") or item.get("details") or ""
-                value = parse_numeric_value(item.get("value"))
-                if value is None:
-                    value = parse_numeric_value(comment) or 0.0
-            else:
-                label = item
-                comment = ""
-                value = parse_numeric_value(item) or 0.0
-
-            value = float(value or 0.0)
-            magnitude = abs(value)
-            max_magnitude = max(max_magnitude, magnitude)
-            rows.append(
-                {
-                    "label": str(label),
-                    "value": value,
-                    "comment": str(comment),
-                    "_magnitude": magnitude,
-                    "direction": "negative" if value < 0 else "positive",
-                }
-            )
-
-        if max_magnitude == 0:
-            max_magnitude = 1.0
-
-        for row in rows:
-            magnitude = row.pop("_magnitude", 0.0)
-            percent = (magnitude / max_magnitude) * 100 if max_magnitude else 0.0
-            if magnitude > 0:
-                percent = max(12.0, percent)
-            row["percent"] = min(100.0, percent if magnitude > 0 else 0.0)
-            row["display_value"] = format_number(row["value"])
-
-        return {
-            "chart_type": generated_content.get("chart_type", "bar"),
-            "unit": (generated_content.get("unit") or "").strip(),
-            "rows": rows,
-            "notes": normalize_text_list(
-                generated_content.get("insights")
-                or generated_content.get("summary")
-                or generated_content.get("notes")
-            ),
-        }
-
-    if layout == "diagram":
-        nodes = generated_content.get("nodes")
-        if not isinstance(nodes, list) or not nodes:
-            nodes = [
-                {"id": str(idx + 1), "label": text}
-                for idx, text in enumerate(
-                    normalize_text_list(
-                        generated_content.get("content") or fallback_content
-                    )
-                )
-            ]
-
-        connections = generated_content.get("connections")
-        if not isinstance(connections, list):
-            connections = []
-
-        ordered_nodes = order_diagram_nodes(nodes, connections)
-        steps = []
-        for idx, node in enumerate(ordered_nodes):
-            label = node.get("label") or node.get("title") or node.get("text") or ""
-            description = node.get("description") or node.get("details") or ""
-            text = str(label)
-            if description:
-                text = f"{label}. {description}"
-            steps.append({"index": idx + 1, "text": text})
-
-        if not steps:
-            steps = [
-                {"index": idx + 1, "text": text}
-                for idx, text in enumerate(
-                    normalize_text_list(
-                        generated_content.get("content") or fallback_content
-                    )
-                )
-            ]
-
-        return {
-            "diagram_type": generated_content.get("diagram_type", "flowchart"),
-            "steps": steps,
-            "notes": normalize_text_list(
-                generated_content.get("notes") or generated_content.get("insights")
-            ),
-        }
-
-    return {
-        "paragraphs": normalize_text_list(
-            generated_content.get("content") or fallback_content
-        )
-    }
-
-
-def render_paragraphs(items: List[str]) -> str:
-    """Render paragraphs as HTML blocks."""
-
-    if not items:
-        return ""
-
-    paragraphs = [f"<p>{sanitize_text(item)}</p>" for item in items if item]
-    if not paragraphs:
-        return ""
-
-    return f"<div class=\"ai-paragraphs\">{''.join(paragraphs)}</div>"
-
-
-def render_title_bullets_block(data: Dict[str, Any]) -> str:
-    bullets = data.get("bullets") or []
-    notes = data.get("notes") or []
-
-    parts: List[str] = []
-
-    if bullets:
-        parts.append(
-            "<ul class=\"ai-bullets\">"
-            + "".join(f"<li>{sanitize_text(item)}</li>" for item in bullets)
-            + "</ul>"
-        )
-
-    if notes:
-        parts.append(render_paragraphs(notes))
-
-    if not parts:
-        parts.append("<p class=\"ai-chart-empty\">Нет данных для отображения</p>")
-
-    return "".join(parts)
-
-
-def render_two_column_block(data: Dict[str, Any]) -> str:
-    columns_html: List[str] = []
-
-    for column in data.get("columns", []):
-        column_parts: List[str] = []
-        header = column.get("header")
-        if header:
-            column_parts.append(f"<h3>{sanitize_text(header)}</h3>")
-
-        items = column.get("items") or []
-        if items:
-            column_parts.append(
-                "<ul class=\"ai-bullets\">"
-                + "".join(f"<li>{sanitize_text(item)}</li>" for item in items)
-                + "</ul>"
-            )
-        else:
-            column_parts.append("<p class=\"ai-chart-empty\">Нет элементов</p>")
-
-        columns_html.append(f"<div class=\"ai-column\">{''.join(column_parts)}</div>")
-
-    body_html = (
-        f"<div class=\"ai-two-column\">{''.join(columns_html)}</div>"
-        if columns_html
-        else "<p class=\"ai-chart-empty\">Нет данных для отображения</p>"
+        html = SLIDE_NUMBER_STYLE + html
+
+    footer_markup = (
+        "<div class=\"ai-slide-footer\">"
+        f"<span>{slide_number}</span>"
+        "</div>"
     )
 
-    notes_html = render_paragraphs(data.get("notes") or [])
-    return body_html + notes_html
+    if "</body>" in html:
+        html = html.replace("</body>", f"{footer_markup}</body>", 1)
+    elif "</html>" in html:
+        html = html.replace("</html>", f"{footer_markup}</html>", 1)
+    else:
+        html += footer_markup
+
+    return html
 
 
-def render_chart_block(data: Dict[str, Any]) -> str:
-    rows = data.get("rows") or []
-    if not rows:
-        return (
-            "<div class=\"ai-chart\">"
-            "<p class=\"ai-chart-empty\">Нет данных для построения диаграммы</p>"
-            "</div>"
-        )
-
-    unit = data.get("unit") or ""
-    rows_html: List[str] = []
-
-    for row in rows:
-        percent = row.get("percent", 0.0) or 0.0
-        width = max(0.0, min(100.0, percent))
-        direction = row.get("direction", "positive")
-        bar_classes = ["ai-chart-bar"]
-        if direction == "negative":
-            bar_classes.append("negative")
-        extra_style = ""
-        if 0 < width < 12.0:
-            extra_style = " min-width: 96px;"
-        if width <= 0:
-            bar_classes.append("zero")
-            extra_style = " min-width: 96px;"
-        bar_style = f"width: {width:.2f}%;{extra_style}"
-        bar_class_attr = " ".join(bar_classes)
-        value_text = sanitize_text(row.get("display_value") or row.get("value"))
-        if unit:
-            value_text = (
-                f"{value_text}<span class=\"ai-chart-unit\">{sanitize_text(unit)}</span>"
-            )
-
-        comment_html = (
-            f"<div class=\"ai-chart-comment\">{sanitize_text(row.get('comment'))}</div>"
-            if row.get("comment")
-            else ""
-        )
-
-        rows_html.append(
-            (
-                "<div class=\"ai-chart-row\">"
-                f"<div class=\"ai-chart-info\"><div class=\"ai-chart-label\">{sanitize_text(row.get('label'))}</div>"
-                f"{comment_html}</div>"
-                f"<div class=\"ai-chart-bar-wrap\"><div class=\"{bar_class_attr}\" style=\"{bar_style}\"><span class=\"ai-chart-value\">{value_text}</span></div></div>"
-                "</div>"
-            )
-        )
-
-    notes_html = render_paragraphs(data.get("notes") or [])
-    return f"<div class=\"ai-chart\">{''.join(rows_html)}{notes_html}</div>"
+def load_template(template_id: int) -> str:
+    """
+    Загружает HTML-шаблон слайда
+    
+    Args:
+        template_id: ID шаблона (1, 3, 5...)
+    
+    Returns:
+        HTML content of the template
+    """
+    template_path = Path("app/templates/slides") / f"template-{template_id}.html"
+    
+    if not template_path.exists():
+        logger.warning(f"Template {template_id} not found, using default template-3.html")
+        template_path = Path("app/templates/slides") / "template-3.html"
+        
+        # If template-3 also doesn't exist, try template-1
+        if not template_path.exists():
+            logger.warning(f"Template 3 not found, trying template-1.html")
+            template_path = Path("app/templates/slides") / "template-1.html"
+            
+            # If nothing exists, raise error
+            if not template_path.exists():
+                raise FileNotFoundError(f"No templates found in app/templates/slides/")
+    
+    with open(template_path, "r", encoding="utf-8") as f:
+        return f.read()
 
 
-def render_diagram_block(data: Dict[str, Any]) -> str:
-    steps = data.get("steps") or []
-    if not steps:
-        return (
-            "<div class=\"ai-diagram\">"
-            "<p class=\"ai-chart-empty\">Нет данных для диаграммы</p>"
-            "</div>"
-        )
-
-    parts: List[str] = []
-    total = len(steps)
-    for idx, step in enumerate(steps):
-        parts.append(
-            "<div class=\"ai-diagram-step\">"
-            f"<div class=\"ai-diagram-index\">{sanitize_text(step.get('index') or idx + 1)}</div>"
-            f"<div class=\"ai-diagram-card\">{sanitize_text(step.get('text'))}</div>"
-            "</div>"
-        )
-        if idx < total - 1:
-            parts.append("<div class=\"ai-diagram-connector\"></div>")
-
-    notes_html = render_paragraphs(data.get("notes") or [])
-    return f"<div class=\"ai-diagram\">{''.join(parts)}</div>{notes_html}"
-
-
-def render_generic_block(data: Dict[str, Any]) -> str:
-    paragraphs_html = render_paragraphs(data.get("paragraphs") or [])
-    if not paragraphs_html:
-        return "<p class=\"ai-chart-empty\">Контент не найден</p>"
-    return paragraphs_html
-
-
-def render_slide_html(
+def generate_slide_html(
+    template_html: str,
     slide_data: Dict[str, Any],
-    normalized_content: Dict[str, Any],
-    slide_number: int,
+    generated_content: Dict[str, Any],
+    model: str,
 ) -> str:
-    """Render slide HTML using the normalized layout description."""
+    """Generate final HTML for a slide by asking the LLM to fill the template."""
 
     layout = slide_data.get("layout", "title_bullets")
-    title_text = str(slide_data.get("title") or normalized_content.get("title") or "").strip()
-    title_display = sanitize_text(title_text) or "&nbsp;"
-    title_plain = escape(title_text) if title_text else "Slide"
+    attachment = slide_data.get("attachment_type", "none")
+    slide_title = generated_content.get("title") or slide_data.get("title", "")
 
-    if layout == "title_bullets":
-        body_html = render_title_bullets_block(normalized_content)
-    elif layout == "two_column":
-        body_html = render_two_column_block(normalized_content)
-    elif layout == "chart":
-        body_html = render_chart_block(normalized_content)
-    elif layout == "diagram":
-        body_html = render_diagram_block(normalized_content)
-    else:
-        body_html = render_generic_block(normalized_content)
+    system_prompt = """Ты — арт-директор по презентациям. Тебе передан готовый HTML-шаблон с позиционированием и стилями. Заполни его насыщенным текстом из структуры проекта.
 
-    return "".join(
-        [
-            "<!DOCTYPE html>",
-            "<html>",
-            "<head>",
-            "<meta charset=\"utf-8\"/>",
-            f"<title>{title_plain}</title>",
-            BASE_SLIDE_STYLE,
-            "</head>",
-            "<body>",
-            f"<section class=\"ai-slide layout-{escape(layout)}\">",
-            "<header class=\"ai-slide-header\">",
-            f"<h1>{title_display}</h1>",
-            "</header>",
-            "<div class=\"ai-slide-body\">",
-            body_html,
-            "</div>",
-            f"<footer class=\"ai-slide-footer\"><span>{slide_number}</span></footer>",
-            "</section>",
-            "</body>",
-            "</html>",
-        ]
+КРИТИЧЕСКИ ВАЖНО:
+1. Верни ТОЛЬКО HTML код в блоке ```html
+2. Сохрани все существующие теги, атрибуты, CSS классы и inline-стили
+3. Не меняй размеры и позиционирование элементов, не добавляй новые абсолютные блоки
+4. Замени плейсхолдеры на содержательные тексты, используй язык исходных данных
+5. Списки <li> дублируй по количеству пунктов, не добавляй пустые элементы
+
+Дополнительно:
+- Формируй блоки с 2-3 предложениями по 18-30 слов, добавляй факты, цифры и выводы
+- Используй переносы строк <br/> внутри блоков, если текст не помещается, но избегай визуального переполнения
+- Избегай повторов и общих фраз, добавляй конкретные факты из данных
+- Если требуется вложить изображение или диаграмму, добавь placeholder div с data-type
+"""
+
+    user_prompt = (
+        "ШАБЛОН:\n```html\n"
+        f"{template_html}\n```\n\n"
+        "ДАННЫЕ:\n"
+        f"Название слайда: {slide_title}\n"
+        f"Тип компоновки: {layout}\n"
+        f"Тип вложения: {attachment}\n\n"
+        f"{json.dumps(generated_content, ensure_ascii=False, indent=2)}\n\n"
+        "Верни единственный ```html блок с готовой разметкой без комментариев."
     )
+
+    try:
+        logger.info(f"Generating HTML for slide using model {model}")
+        response = call_viberouter_with_fallback(
+            model=model,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            temp=0.2,
+            max_tokens=7500,
+            use_fallback=True
+        )
+
+        if not response or len(response.strip()) == 0:
+            logger.warning("Received empty response from API, using template as fallback")
+            return template_html
+
+        filled_html = extract_html_from_response(response)
+        if not filled_html:
+            logger.warning("LLM response did not contain HTML, using template as fallback")
+            return template_html
+
+        # Проверяем, что получили валидный HTML
+        if not any(marker in filled_html for marker in ["<html", "<div", "<body", "<!DOCTYPE"]):
+            logger.warning("Response doesn't look like HTML, using template as fallback")
+            logger.debug(f"Invalid HTML response (first 300 chars): {filled_html[:300]}")
+            return template_html
+
+        logger.info("Successfully generated HTML slide")
+        return filled_html
+    
+    except Exception as e:
+        logger.error(f"Error generating slide HTML: {str(e)}")
+        # Возвращаем шаблон без изменений как fallback
+        return template_html
 
 
 def generate_slide_content(
@@ -883,12 +273,6 @@ def generate_slide_content(
     "Развернутый тезис с ключевой мыслью и уточняющим фактом (до 220 символов)",
     "Второй тезис с дополнительными деталями и цифрами",
     "Третий тезис с конкретным выводом"
-<<<<<<< ours
-=======
-  ],
-  "notes": [
-    "2 предложения с выводом и рекомендацией на основе пунктов"
->>>>>>> theirs
   ]
 }
 ```"""
@@ -910,14 +294,7 @@ def generate_slide_content(
       "Еще один насыщенный пункт с выводами",
       "Итоговый тезис с конкретикой"
     ]
-<<<<<<< ours
   }
-=======
-  },
-  "notes": [
-    "Краткий вывод или рекомендации (1-2 предложения)"
-  ]
->>>>>>> theirs
 }
 ```"""
     elif layout_type == "diagram":
@@ -925,22 +302,13 @@ def generate_slide_content(
   "title": "Заголовок диаграммы",
   "diagram_type": "flowchart",
   "nodes": [
-<<<<<<< ours
     {"id": "1", "label": "Начало процесса: подробное описание шага"},
     {"id": "2", "label": "Второй этап с ключевыми действиями"},
     {"id": "3", "label": "Результат с измеримым эффектом"}
-=======
-    {"id": "1", "label": "Начало процесса", "description": "Подробное описание шага"},
-    {"id": "2", "label": "Второй этап", "description": "Ключевые действия и ответственные"},
-    {"id": "3", "label": "Результат", "description": "Измеримый эффект"}
->>>>>>> theirs
   ],
   "connections": [
     {"from": "1", "to": "2"},
     {"from": "2", "to": "3"}
-  ],
-  "notes": [
-    "Главный вывод из диаграммы и следующий шаг"
   ]
 }
 ```"""
@@ -948,15 +316,12 @@ def generate_slide_content(
         system_prompt += """{
   "title": "Заголовок графика",
   "chart_type": "bar",
-  "unit": "процентов",
   "data": [
     {"label": "Категория 1", "value": 45, "comment": "Пояснение с фактором роста"},
     {"label": "Категория 2", "value": 30, "comment": "Причина изменения показателя"},
     {"label": "Категория 3", "value": 25, "comment": "Ожидаемый результат"}
   ],
-  "insights": [
-    "Основная тенденция и рекомендация по данным"
-  ]
+  "unit": "процентов"
 }
 ```"""
     else:
@@ -975,16 +340,8 @@ def generate_slide_content(
 ПРАВИЛА:
 - Извлекай информацию ТОЛЬКО из предоставленного контекста
 - Пиши развернутыми блоками: минимум 2 предложения или 20-32 слова в каждом пункте
-<<<<<<< ours
 - Используй профессиональный язык
 - Все тексты на том же языке, что и контекст
-=======
-- В списках не более 4 пунктов, каждый тезис уникальный и без повторов
-- Поля "notes" или "insights" заполняй 1-2 предложениями с выводом и рекомендацией
-- Для диаграмм добавляй описания шагов (description) и связей, поддерживающих логику процесса
-- Для графиков указывай value ЧИСЛОМ без единиц, единицы выноси в поле "unit"
-- Используй профессиональный язык и сохраняй язык исходного контента
->>>>>>> theirs
 - Каждый пункт делай конкретным, добавляй цифры, факты и выводы, избегай общих формулировок
 - Сохраняй порядок идей из контента структуры
 - ВЕРНИ ТОЛЬКО JSON В КОДОВОМ БЛОКЕ, без рассуждений"""
@@ -1115,37 +472,31 @@ def generate_presentation_slides(project_id: str):
                 slide_data,
                 model
             )
-
-            if isinstance(generated_content, dict) and not generated_content.get("title"):
-                generated_content["title"] = slide_title
-
-            layout = slide_data.get("layout", "title_bullets")
-            layout_model = convert_content_to_layout_model(layout, generated_content, slide_data)
-
-            final_html = render_slide_html(
-                {
-                    **slide_data,
-                    "title": generated_content.get("title", slide_title),
-                    "layout": layout,
-                },
-                {**layout_model, "title": generated_content.get("title", slide_title)},
-                idx + 1,
+            
+            # Загружаем шаблон
+            template_id = slide_data.get("template", 3)
+            template_html = load_template(template_id)
+            
+            # Генерируем финальный HTML
+            final_html = generate_slide_html(
+                template_html,
+                slide_data,
+                generated_content,
+                model
             )
+
+            final_html = inject_slide_number(final_html, idx + 1)
 
             # Сохраняем слайд
             slide_file = slide_dir / "slide.json"
             slide_content = {
                 "slide_id": slide_id,
                 "order": idx + 1,
-                "title": generated_content.get("title", slide_title),
-                "layout": layout,
-                "template": "dynamic",
-                "original_template": slide_data.get("template"),
+                "title": slide_title,
+                "layout": slide_data.get("layout", "title_bullets"),
+                "template": template_id,
                 "attachment_type": slide_data.get("attachment_type", "none"),
                 "generated_content": generated_content,
-                "layout_model": layout_model,
-                "render_engine": "flex-layout-v1",
-                "source_plan": slide_data.get("content", []),
                 "html": final_html,
                 "status": "generated",
                 "generated_at": datetime.utcnow().isoformat()
@@ -1185,3 +536,4 @@ def generate_presentation_slides(project_id: str):
         logger.error(error_msg)
         update_generation_status(task_id, "failed", 0.0, error_msg)
         raise
+
