@@ -1,18 +1,22 @@
+"""
+Analytics module for generating presentation charts and plots.
+This module is called separately after slide generation.
+"""
+
 import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
-import os
 from pathlib import Path
-from ..core.config import Config
 
 
-def generate_plots_from_structure(structure_data, project_id):
+def generate_plots_from_structure(structure_data, project_id, projects_dir_path):
     """
     Generate plots from chart datasets found in the presentation structure.
     
     Args:
         structure_data: The presentation structure containing chart datasets
         project_id: The project ID for creating output directory
+        projects_dir_path: Path to the projects directory
         
     Returns:
         List of paths to generated plot files
@@ -33,8 +37,9 @@ def generate_plots_from_structure(structure_data, project_id):
         return []
 
     # Create directory for plots
-    plots_dir = Config.PROJECTS_DIR / project_id / "plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
+    from os import makedirs
+    plots_dir = Path(projects_dir_path) / project_id / "plots"
+    makedirs(plots_dir, exist_ok=True)
 
     plot_paths = []
     
@@ -57,17 +62,16 @@ def generate_plots_from_structure(structure_data, project_id):
                 # Use the first two columns for x and y
                 x_col = df.columns[0]
                 y_col = df.columns[1]
+                # Use scatterplot instead of displot to avoid possible import issues
                 plt.figure(figsize=(10, 6))
-                sns.displot(data=df, x=x_col, y=y_col)
-            else:
-                plt.figure(figsize=(10, 6))
+                sns.scatterplot(data=df, x=x_col, y=y_col)
+            elif len(df.columns) == 1:
                 # If there's only one column, use it for a histogram
-                col = df.columns[0] if len(df.columns) > 0 else df.index
-                if col in df.columns:
-                    sns.histplot(data=df, x=col)
-                else:
-                    # If there's no named column, just use the dataframe itself
-                    sns.histplot(data=df)
+                col = df.columns[0]
+                plt.figure(figsize=(10, 6))
+                sns.histplot(data=df, x=col)
+            else:
+                continue
             
             # Save the plot
             plot_path = plots_dir / f"plot_{slide_id}_{i}.png"
