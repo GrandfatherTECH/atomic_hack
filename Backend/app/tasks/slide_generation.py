@@ -644,6 +644,7 @@ def generate_presentation_slides(project_id: str):
             logger.warning(f"Error generating charts: {str(e)}")
             # Continue with slide generation even if charts fail
     
+        # First generate all slides without charts
         for idx, slide_data in enumerate(slides):
             slide_id = slide_data.get("id", f"slide-{idx+1}")
             slide_title = slide_data.get("title", f"Slide {idx+1}")
@@ -678,12 +679,7 @@ def generate_presentation_slides(project_id: str):
                 model
             )
 
-            # Inject chart if needed
-            if slide_data.get("attachment_type") == "chart":
-                chart_path = slide_dir / "chart.png"
-                final_html = inject_chart_into_html(final_html, chart_path)
-            
-            # Сохраняем слайд
+            # Save slide without chart first
             slide_file = slide_dir / "slide.json"
             slide_content = {
                 "slide_id": slide_id,
@@ -702,7 +698,35 @@ def generate_presentation_slides(project_id: str):
                 json.dump(slide_content, f, ensure_ascii=False, indent=2)
             
             logger.info(f"Generated slide {slide_id} ({idx+1}/{total_slides})")
-        
+            
+        # Now inject charts after all slides are generated
+        for slide_id in [s.get("id") for s in slides if s.get("attachment_type") == "chart"]:
+            slide_dir = slides_dir / slide_id
+            slide_file = slide_dir / "slide.json"
+            chart_path = slide_dir / "chart.png"
+            
+            if not all([slide_dir.exists(), slide_file.exists(), chart_path.exists()]):
+                continue
+                
+            try:
+                # Read current slide
+                with open(slide_file, "r", encoding="utf-8") as f:
+                    slide_content = json.load(f)
+                
+                # Inject chart
+                html_with_chart = inject_chart_into_html(slide_content["html"], chart_path)
+                slide_content["html"] = html_with_chart
+                
+                # Save updated slide
+                with open(slide_file, "w", encoding="utf-8") as f:
+                    json.dump(slide_content, f, ensure_ascii=False, indent=2)
+                    
+                logger.info(f"Injected chart into slide {slide_id}")
+                
+            except Exception as e:
+                logger.error(f"Failed to inject chart into slide {slide_id}: {str(e)}")
+                continue
+
         # 5. Завершаем генерацию
         update_generation_status(
             task_id,
