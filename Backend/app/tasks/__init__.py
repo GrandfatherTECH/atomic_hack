@@ -5,5 +5,6 @@ from . import indexing
 from . import cleanup
 from . import export
 from . import slide_generation
+from . import analytics
 
-__all__ = ['indexing', 'cleanup', 'export', 'slide_generation']
+__all__ = ['indexing', 'cleanup', 'export', 'slide_generation', 'analytics']

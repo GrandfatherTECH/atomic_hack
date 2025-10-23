@@ -16,7 +16,7 @@ from app.core.task_queue import task_queue
 from app.core.logger import setup_logger
 
 # Import task modules to ensure they are registered
-from app.tasks import indexing, cleanup, export, slide_generation
+from app.tasks import indexing, cleanup, export, slide_generation, analytics
 
 logger = setup_logger(__name__)
 
@@ -35,12 +35,13 @@ def main():
         logger.info("=" * 80)
         logger.info("Starting RQ worker...")
         logger.info(f"Connected to Redis: {redis_conn}")
-        logger.info("Task modules imported: indexing, cleanup, export, slide_generation")
+        logger.info("Task modules imported: indexing, cleanup, export, slide_generation, analytics")
         logger.info("Available task functions:")
         logger.info(f"  - indexing.index_project_files")
         logger.info(f"  - cleanup.cleanup_project_data")
         logger.info(f"  - export.export_presentation_with_worker")
         logger.info(f"  - slide_generation.generate_presentation_slides")
+        logger.info(f"  - analytics.generate_plots_from_structure")
         logger.info("=" * 80)
         
         # Listen to the default queue
