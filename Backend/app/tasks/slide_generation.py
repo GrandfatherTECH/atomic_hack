@@ -11,6 +11,7 @@ from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
+from .analytics import generate_charts_for_slide
 
 logger = setup_logger(__name__)
 
@@ -307,6 +308,8 @@ def generate_slide_html(
     template_html: str,
     slide_data: Dict[str, Any],
     generated_content: Dict[str, Any],
+    project_id: str,
+    slide_id: str,
     model: str,
 ) -> str:
     """Generate final HTML for a slide by asking the LLM to fill the template."""
@@ -371,13 +374,23 @@ def generate_slide_html(
             return template_html
 
         layout_type = str(slide_data.get("layout", "")).lower()
-
         final_html = filled_html
 
-        if layout_type == "chart":
-            chart_markup = build_chart_markup(generated_content)
-            if chart_markup:
-                final_html = inject_visual_component(final_html, chart_markup)
+        if layout_type == "chart" and slide_data.get("attachment_type") == "chart":
+            # Check if we have chart dataset
+            chart_dataset = slide_data.get("chart_dataset")
+            if chart_dataset:
+                # Generate chart using analytics module
+                output_path = Path("data") / "projects" / project_id / "slides" / slide_id / "chart.png"
+                from .analytics import generate_chart_for_slide
+                chart_markup = generate_chart_for_slide(chart_dataset, output_path)
+                if chart_markup:
+                    final_html = inject_visual_component(final_html, chart_markup)
+                else:
+                    logger.warning(f"Failed to generate chart for slide {slide_id}")
+            else:
+                logger.warning(f"No chart_dataset found for slide {slide_id}")
+                
         elif layout_type == "diagram":
             diagram_markup = build_diagram_markup(generated_content)
             if diagram_markup:
@@ -388,7 +401,6 @@ def generate_slide_html(
     
     except Exception as e:
         logger.error(f"Error generating slide HTML: {str(e)}")
-        # Возвращаем шаблон без изменений как fallback
         return template_html
 
 
@@ -648,6 +660,8 @@ def generate_presentation_slides(project_id: str):
                 template_html,
                 slide_data,
                 generated_content,
+                project_id,
+                slide_id,
                 model
             )
 
