@@ -126,10 +126,17 @@ body {
     height: 100%;
     display: flex;
     flex-direction: column;
+<<<<<<< ours
     gap: 32px;
     padding: 72px 88px;
     border-radius: 32px;
     box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
+=======
+    gap: 28px;
+    padding: 64px 72px;
+    border-radius: 0;
+    box-shadow: none;
+>>>>>>> theirs
     overflow: hidden;
     position: relative;
     background-size: cover;
@@ -142,17 +149,29 @@ body {
     content: "";
     position: absolute;
     inset: 0;
+<<<<<<< ours
     background: rgba(255, 255, 255, 0.92);
+=======
+    background: rgba(255, 255, 255, 0.82);
+>>>>>>> theirs
     backdrop-filter: blur(2px);
     z-index: 0;
 }
 
 .ai-slide[data-template="title"]::before {
+<<<<<<< ours
     background: rgba(255, 255, 255, 0.9);
 }
 
 .ai-slide[data-template="chart"]::before {
     background: rgba(255, 255, 255, 0.95);
+=======
+    background: rgba(255, 255, 255, 0.78);
+}
+
+.ai-slide[data-template="chart"]::before {
+    background: rgba(255, 255, 255, 0.85);
+>>>>>>> theirs
 }
 
 .ai-slide > * {
@@ -160,10 +179,83 @@ body {
     z-index: 1;
 }
 
+<<<<<<< ours
 .ai-slide-header h1 {
     margin: 0;
     font-size: 52px;
     line-height: 1.1;
+=======
+.ai-slide.layout-title {
+    justify-content: center;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 72px 96px;
+}
+
+.ai-slide.layout-title .ai-slide-header {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ai-slide.layout-title .ai-slide-header h1 {
+    font-size: 62px;
+    line-height: 1.05;
+}
+
+.ai-slide.layout-title .ai-slide-body {
+    max-width: min(70%, 960px);
+    overflow: visible;
+    gap: 18px;
+    padding-right: 0;
+}
+
+.ai-title-subtitle {
+    font-size: 34px;
+    line-height: 1.25;
+    color: #1e293b;
+    margin: 0;
+}
+
+.ai-title-tagline {
+    font-size: 24px;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(15, 23, 42, 0.78);
+    margin: 0;
+}
+
+.ai-title-description {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ai-title-description p {
+    font-size: 24px;
+    line-height: 1.45;
+    color: #1f2937;
+    margin: 0;
+}
+
+.ai-title-highlights {
+    list-style: disc;
+    padding-left: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.4;
+    color: #1f2937;
+}
+
+.ai-slide-header h1 {
+    margin: 0;
+    font-size: 48px;
+    line-height: 1.08;
+>>>>>>> theirs
     font-weight: 700;
     letter-spacing: -0.01em;
     word-break: break-word;
@@ -175,7 +267,11 @@ body {
     flex: 1;
     display: flex;
     flex-direction: column;
+<<<<<<< ours
     gap: 28px;
+=======
+    gap: 24px;
+>>>>>>> theirs
     min-height: 0;
     min-width: 0;
     max-height: 100%;
@@ -187,8 +283,13 @@ body {
 
 .ai-slide-body p {
     margin: 0;
+<<<<<<< ours
     font-size: 28px;
     line-height: 1.5;
+=======
+    font-size: 26px;
+    line-height: 1.45;
+>>>>>>> theirs
     color: #1e293b;
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -209,6 +310,7 @@ body {
 }
 
 .ai-slide.density-dense {
+<<<<<<< ours
     gap: 28px;
     padding: 64px 72px;
 }
@@ -228,6 +330,27 @@ body {
 
 .ai-slide.density-dense .ai-slide-header h1 {
     font-size: 46px;
+=======
+    gap: 24px;
+    padding: 56px 64px;
+}
+
+.ai-slide.density-compressed {
+    gap: 20px;
+    padding: 48px 56px;
+}
+
+.ai-slide.density-dense .ai-slide-body {
+    gap: 20px;
+}
+
+.ai-slide.density-compressed .ai-slide-body {
+    gap: 16px;
+}
+
+.ai-slide.density-dense .ai-slide-header h1 {
+    font-size: 44px;
+>>>>>>> theirs
 }
 
 .ai-slide.density-compressed .ai-slide-header h1 {
@@ -237,13 +360,19 @@ body {
 .ai-slide.density-dense .ai-slide-body p,
 .ai-slide.density-dense .ai-bullets li,
 .ai-slide.density-dense .ai-column li {
+<<<<<<< ours
     font-size: 26px;
     line-height: 1.45;
+=======
+    font-size: 24px;
+    line-height: 1.4;
+>>>>>>> theirs
 }
 
 .ai-slide.density-compressed .ai-slide-body p,
 .ai-slide.density-compressed .ai-bullets li,
 .ai-slide.density-compressed .ai-column li {
+<<<<<<< ours
     font-size: 24px;
     line-height: 1.38;
 }
@@ -412,10 +541,63 @@ body {
     font-size: 24px;
     line-height: 1.4;
     color: #475569;
+=======
+    font-size: 22px;
+    line-height: 1.35;
+}
+
+.ai-slide.density-compressed .ai-column h3 {
+    font-size: 24px;
+}
+
+.ai-slide.density-dense .ai-column h3 {
+    font-size: 26px;
+}
+
+.ai-slide.density-compressed .ai-diagram-card {
+    font-size: 23px;
+    line-height: 1.4;
+}
+
+.ai-slide.density-dense .ai-diagram-card {
+    font-size: 24px;
+}
+
+.ai-slide.density-compressed .ai-chart-label {
+    font-size: 24px;
+}
+
+.ai-slide.density-compressed .ai-chart-bar {
+    min-height: 44px;
+    font-size: 20px;
+}
+
+.ai-paragraphs {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+.ai-bullets {
+    list-style: disc;
+    padding-left: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin: 0;
+}
+
+.ai-bullets li {
+    font-size: 26px;
+    line-height: 1.42;
+    color: #1f2937;
+>>>>>>> theirs
     overflow-wrap: anywhere;
     word-break: break-word;
 }
 
+<<<<<<< ours
 .ai-chart-bar-wrap {
     flex: 1;
     background: rgba(15, 23, 42, 0.12);
@@ -457,6 +639,167 @@ body {
     color: #0f172a;
 }
 
+=======
+.ai-two-column {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+
+.ai-column {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    border-radius: 0;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ai-column h3 {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.3;
+    color: #0f172a;
+}
+
+.ai-column ul {
+    padding-left: 20px;
+}
+
+.ai-column li {
+    font-size: 26px;
+}
+
+.ai-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ai-diagram-step {
+    display: flex;
+    align-items: stretch;
+    gap: 20px;
+}
+
+.ai-diagram-index {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 22px;
+}
+
+.ai-diagram-card {
+    flex: 1;
+    padding: 24px 28px;
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    box-shadow: none;
+    font-size: 25px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.ai-diagram-connector {
+    align-self: center;
+    width: 2px;
+    height: 28px;
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.45), rgba(59, 130, 246, 0));
+    margin-left: 24px;
+}
+
+.ai-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.ai-chart-row {
+    display: flex;
+    gap: 24px;
+    align-items: stretch;
+}
+
+.ai-chart-info {
+    flex: 0 0 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ai-chart-label {
+    font-size: 26px;
+    font-weight: 600;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.ai-chart-comment {
+    font-size: 22px;
+    line-height: 1.38;
+    color: #475569;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.ai-chart-bar-wrap {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.12);
+    border-radius: 0;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+}
+
+.ai-chart-bar {
+    position: relative;
+    min-height: 56px;
+    border-radius: 0;
+    background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 24px;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 22px;
+    width: 8%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ai-chart-bar.negative {
+    justify-content: flex-start;
+    padding-left: 24px;
+    padding-right: 16px;
+    background: linear-gradient(90deg, #f97316 0%, #ef4444 100%);
+}
+
+.ai-chart-bar.zero {
+    justify-content: center;
+    padding: 0 20px;
+    background: rgba(15, 23, 42, 0.16);
+    color: #0f172a;
+}
+
+>>>>>>> theirs
 .ai-chart-value {
     font-variant-numeric: tabular-nums;
     width: 100%;
@@ -495,6 +838,7 @@ FOOTER_BLOCK_PATTERN = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
+<<<<<<< ours
 
 TEMPLATE_THEMES: Dict[str, Dict[str, str]] = {
     "title": {
@@ -537,6 +881,49 @@ def resolve_template_theme(
     if layout_key in TEMPLATE_THEMES:
         return layout_key, TEMPLATE_THEMES[layout_key]
 
+=======
+TEMPLATE_THEMES: Dict[str, Dict[str, str]] = {
+    "title": {
+        "background_url": "https://i.postimg.cc/qqf77WpM/image.png",
+    },
+    "default": {
+        "background_url": "https://i.postimg.cc/43zLM9nq/image.png",
+    },
+    "title_bullets": {
+        "background_url": "https://i.postimg.cc/43zLM9nq/image.png",
+    },
+    "two_column": {
+        "background_url": "https://i.postimg.cc/43zLM9nq/image.png",
+    },
+    "chart": {
+        "background_url": "https://i.postimg.cc/43zLM9nq/image.png",
+    },
+    "diagram": {
+        "background_url": "https://i.postimg.cc/43zLM9nq/image.png",
+    },
+}
+
+
+def resolve_template_theme(
+    slide_number: int,
+    layout: str,
+    slide_data: Dict[str, Any],
+) -> Tuple[str, Dict[str, str]]:
+    """Determine which legacy background template to apply for the slide."""
+
+    template_hint = (slide_data.get("template") or slide_data.get("template_id") or "").strip().lower()
+
+    if slide_number == 1 and template_hint not in TEMPLATE_THEMES:
+        return "title", TEMPLATE_THEMES["title"]
+
+    if template_hint in TEMPLATE_THEMES:
+        return template_hint, TEMPLATE_THEMES[template_hint]
+
+    layout_key = (layout or "").strip().lower()
+    if layout_key in TEMPLATE_THEMES:
+        return layout_key, TEMPLATE_THEMES[layout_key]
+
+>>>>>>> theirs
     return "default", TEMPLATE_THEMES["default"]
 
 
@@ -663,6 +1050,7 @@ def order_diagram_nodes(nodes: List[Dict[str, Any]], connections: List[Dict[str,
             indegree[neighbor] -= 1
             if indegree[neighbor] <= 0:
                 queue.append(neighbor)
+<<<<<<< ours
 
     for node_id in id_map:
         if node_id not in visited:
@@ -681,6 +1069,26 @@ def split_label_description(text: str) -> Tuple[str, str]:
     if not normalized:
         return "", ""
 
+=======
+
+    for node_id in id_map:
+        if node_id not in visited:
+            ordered_ids.append(node_id)
+
+    return [id_map[node_id] for node_id in ordered_ids]
+
+
+def split_label_description(text: str) -> Tuple[str, str]:
+    """Split a diagram node string into label and description parts."""
+
+    if not text:
+        return "", ""
+
+    normalized = str(text).strip()
+    if not normalized:
+        return "", ""
+
+>>>>>>> theirs
     separators = [":", " – ", " — ", " - ", " —", " –", "—", "–"]
     for separator in separators:
         if separator in normalized:
@@ -769,6 +1177,11 @@ def classify_density(layout: str, content: Dict[str, Any]) -> str:
     """Estimate content density to adjust typography automatically."""
 
     layout = layout or "title_bullets"
+<<<<<<< ours
+=======
+    if layout == "title":
+        return "comfortable"
+>>>>>>> theirs
     char_count = 0
     block_count = 0
 
@@ -815,9 +1228,15 @@ def classify_density(layout: str, content: Dict[str, Any]) -> str:
 
     avg_length = char_count / max(block_count, 1)
 
+<<<<<<< ours
     if char_count > 1800 or avg_length > 220 or block_count > 16:
         return "compressed"
     if char_count > 1200 or avg_length > 170 or block_count > 10:
+=======
+    if char_count > 1500 or avg_length > 200 or block_count > 14:
+        return "compressed"
+    if char_count > 1000 or avg_length > 160 or block_count > 9:
+>>>>>>> theirs
         return "dense"
     return "comfortable"
 
@@ -832,6 +1251,43 @@ def convert_content_to_layout_model(
     fallback_content = slide_data.get("content", [])
     layout = layout or "title_bullets"
 
+<<<<<<< ours
+=======
+    if layout == "title":
+        subtitle = str(
+            generated_content.get("subtitle")
+            or slide_data.get("subtitle")
+            or ""
+        ).strip()
+        tagline = str(
+            generated_content.get("tagline")
+            or generated_content.get("call_to_action")
+            or slide_data.get("tagline")
+            or ""
+        ).strip()
+
+        description_items = normalize_text_list(
+            generated_content.get("description")
+            or generated_content.get("summary")
+            or slide_data.get("description")
+        )
+
+        highlights = normalize_text_list(
+            generated_content.get("highlights")
+            or generated_content.get("bullets")
+            or generated_content.get("key_points")
+        )
+        if not highlights:
+            highlights = normalize_text_list(fallback_content)
+
+        return {
+            "subtitle": subtitle,
+            "tagline": tagline,
+            "description": description_items,
+            "highlights": highlights,
+        }
+
+>>>>>>> theirs
     if layout == "title_bullets":
         bullets = normalize_text_list(
             generated_content.get("bullets") or generated_content.get("content")
@@ -1057,6 +1513,80 @@ def convert_content_to_layout_model(
     return {
         "paragraphs": normalize_text_list(
             generated_content.get("content") or fallback_content
+<<<<<<< ours
+=======
+        )
+    }
+
+
+def render_paragraphs(items: List[str]) -> str:
+    """Render paragraphs as HTML blocks."""
+
+    if not items:
+        return ""
+
+    paragraphs = [f"<p>{sanitize_text(item)}</p>" for item in items if item]
+    if not paragraphs:
+        return ""
+
+    return f"<div class=\"ai-paragraphs\">{''.join(paragraphs)}</div>"
+
+
+def render_title_slide_block(data: Dict[str, Any]) -> str:
+    """Render the title slide content block."""
+
+    parts: List[str] = []
+
+    subtitle = str(data.get("subtitle") or "").strip()
+    if subtitle:
+        parts.append(f"<p class=\"ai-title-subtitle\">{sanitize_text(subtitle)}</p>")
+
+    tagline = str(data.get("tagline") or "").strip()
+    if tagline:
+        parts.append(f"<p class=\"ai-title-tagline\">{sanitize_text(tagline)}</p>")
+
+    description_items = data.get("description")
+    if isinstance(description_items, str):
+        description_items = [description_items]
+    if isinstance(description_items, list):
+        description_html = [
+            f"<p>{sanitize_text(item)}</p>"
+            for item in description_items
+            if isinstance(item, str) and item.strip()
+        ]
+        if description_html:
+            parts.append("<div class=\"ai-title-description\">" + "".join(description_html) + "</div>")
+
+    highlight_items = data.get("highlights")
+    if isinstance(highlight_items, str):
+        highlight_items = [highlight_items]
+    if isinstance(highlight_items, list):
+        highlight_html = [
+            f"<li>{sanitize_text(item)}</li>"
+            for item in highlight_items
+            if isinstance(item, str) and item.strip()
+        ]
+        if highlight_html:
+            parts.append("<ul class=\"ai-title-highlights\">" + "".join(highlight_html) + "</ul>")
+
+    if not parts:
+        parts.append("<p class=\"ai-chart-empty\">Добавьте описание для титульного слайда</p>")
+
+    return "".join(parts)
+
+
+def render_title_bullets_block(data: Dict[str, Any]) -> str:
+    bullets = data.get("bullets") or []
+    notes = data.get("notes") or []
+
+    parts: List[str] = []
+
+    if bullets:
+        parts.append(
+            "<ul class=\"ai-bullets\">"
+            + "".join(f"<li>{sanitize_text(item)}</li>" for item in bullets)
+            + "</ul>"
+>>>>>>> theirs
         )
     }
 
@@ -1099,6 +1629,21 @@ def render_title_bullets_block(data: Dict[str, Any]) -> str:
 def render_two_column_block(data: Dict[str, Any]) -> str:
     columns_html: List[str] = []
 
+<<<<<<< ours
+=======
+    if notes:
+        parts.append(render_paragraphs(notes))
+
+    if not parts:
+        parts.append("<p class=\"ai-chart-empty\">Нет данных для отображения</p>")
+
+    return "".join(parts)
+
+
+def render_two_column_block(data: Dict[str, Any]) -> str:
+    columns_html: List[str] = []
+
+>>>>>>> theirs
     for column in data.get("columns", []):
         column_parts: List[str] = []
         header = column.get("header")
@@ -1122,11 +1667,93 @@ def render_two_column_block(data: Dict[str, Any]) -> str:
         if columns_html
         else "<p class=\"ai-chart-empty\">Нет данных для отображения</p>"
     )
+<<<<<<< ours
 
     notes_html = render_paragraphs(data.get("notes") or [])
     return body_html + notes_html
 
 
+def render_chart_block(data: Dict[str, Any]) -> str:
+    rows = data.get("rows") or []
+    if not rows:
+        return (
+            "<div class=\"ai-chart\">"
+            "<p class=\"ai-chart-empty\">Нет данных для построения диаграммы</p>"
+            "</div>"
+        )
+
+    unit = data.get("unit") or ""
+    rows_html: List[str] = []
+
+    for row in rows:
+        percent = row.get("percent", 0.0) or 0.0
+        width = max(0.0, min(100.0, percent))
+        direction = row.get("direction", "positive")
+        bar_classes = ["ai-chart-bar"]
+        if direction == "negative":
+            bar_classes.append("negative")
+        extra_style = ""
+        if 0 < width < 12.0:
+            extra_style = " min-width: 96px;"
+        if width <= 0:
+            bar_classes.append("zero")
+            extra_style = " min-width: 96px;"
+        bar_style = f"width: {width:.2f}%;{extra_style}"
+        bar_class_attr = " ".join(bar_classes)
+        value_text = sanitize_text(row.get("display_value") or row.get("value"))
+        if unit:
+            value_text = (
+                f"{value_text}<span class=\"ai-chart-unit\">{sanitize_text(unit)}</span>"
+            )
+
+        comment_html = (
+            f"<div class=\"ai-chart-comment\">{sanitize_text(row.get('comment'))}</div>"
+            if row.get("comment")
+            else ""
+        )
+
+        rows_html.append(
+            (
+                "<div class=\"ai-chart-row\">"
+                f"<div class=\"ai-chart-info\"><div class=\"ai-chart-label\">{sanitize_text(row.get('label'))}</div>"
+                f"{comment_html}</div>"
+                f"<div class=\"ai-chart-bar-wrap\"><div class=\"{bar_class_attr}\" style=\"{bar_style}\"><span class=\"ai-chart-value\">{value_text}</span></div></div>"
+                "</div>"
+            )
+        )
+
+    notes_html = render_paragraphs(data.get("notes") or [])
+    return f"<div class=\"ai-chart\">{''.join(rows_html)}{notes_html}</div>"
+
+=======
+
+    notes_html = render_paragraphs(data.get("notes") or [])
+    return body_html + notes_html
+>>>>>>> theirs
+
+def render_diagram_block(data: Dict[str, Any]) -> str:
+    steps = data.get("steps") or []
+    if not steps:
+        return (
+            "<div class=\"ai-diagram\">"
+            "<p class=\"ai-chart-empty\">Нет данных для диаграммы</p>"
+            "</div>"
+        )
+
+    parts: List[str] = []
+    total = len(steps)
+    for idx, step in enumerate(steps):
+        parts.append(
+            "<div class=\"ai-diagram-step\">"
+            f"<div class=\"ai-diagram-index\">{sanitize_text(step.get('index') or idx + 1)}</div>"
+            f"<div class=\"ai-diagram-card\">{sanitize_text(step.get('text'))}</div>"
+            "</div>"
+        )
+        if idx < total - 1:
+            parts.append("<div class=\"ai-diagram-connector\"></div>")
+
+<<<<<<< ours
+=======
 def render_chart_block(data: Dict[str, Any]) -> str:
     rows = data.get("rows") or []
     if not rows:
@@ -1201,6 +1828,7 @@ def render_diagram_block(data: Dict[str, Any]) -> str:
         if idx < total - 1:
             parts.append("<div class=\"ai-diagram-connector\"></div>")
 
+>>>>>>> theirs
     notes_html = render_paragraphs(data.get("notes") or [])
     return f"<div class=\"ai-diagram\">{''.join(parts)}</div>{notes_html}"
 
@@ -1245,7 +1873,13 @@ def render_slide_html(
 
     section_open = "<section {}>".format(' '.join(section_attributes))
 
+<<<<<<< ours
     if layout == "title_bullets":
+=======
+    if layout == "title":
+        body_html = render_title_slide_block(normalized_content)
+    elif layout == "title_bullets":
+>>>>>>> theirs
         body_html = render_title_bullets_block(normalized_content)
     elif layout == "two_column":
         body_html = render_two_column_block(normalized_content)
@@ -1320,7 +1954,23 @@ def generate_slide_content(
 """
 
     # Добавляем специфичные форматы для разных типов слайдов
-    if layout_type == "title_bullets":
+    if layout_type == "title":
+        system_prompt += """{
+  "title": "Заголовок презентации",
+  "subtitle": "Раскрой ключевой контекст и выгоды (минимум 2 предложения, 220-300 символов)",
+  "tagline": "Краткий слоган или ключевой посыл (до 140 символов)",
+  "description": [
+    "Первый абзац с ситуацией, целями и основными цифрами (3 предложения, обязательно конкретные данные)",
+    "Второй абзац с ожидаемыми эффектами, командами и следующими шагами (минимум 3 предложения)"
+  ],
+  "highlights": [
+    "Первый ключевой результат или метрика (2 предложения)",
+    "Второй ключевой вывод с указанием влияния (2 предложения)",
+    "Третий пункт с рекомендацией или CTA (2 предложения)"
+  ]
+}
+```"""
+    elif layout_type == "title_bullets":
         system_prompt += """{
   "title": "Заголовок слайда",
   "bullets": [
@@ -1539,23 +2189,42 @@ def generate_presentation_slides(project_id: str):
             slide_dir = slides_dir / slide_id
             slide_dir.mkdir(exist_ok=True)
             
+            effective_layout = slide_data.get("layout", "title_bullets")
+            if idx == 0:
+                effective_layout = "title"
+
+            effective_slide_data = {**slide_data, "layout": effective_layout}
+
             # Генерируем контент слайда напрямую из данных структуры
             # Контекст уже включен в структуру при её генерации
             generated_content = generate_slide_content(
+<<<<<<< ours
                 slide_data,
+=======
+                effective_slide_data,
+>>>>>>> theirs
                 model
             )
 
             if isinstance(generated_content, dict) and not generated_content.get("title"):
                 generated_content["title"] = slide_title
 
+<<<<<<< ours
             layout = slide_data.get("layout", "title_bullets")
             layout_model = convert_content_to_layout_model(layout, generated_content, slide_data)
+=======
+            layout = effective_slide_data.get("layout", "title_bullets")
+            layout_model = convert_content_to_layout_model(layout, generated_content, effective_slide_data)
+>>>>>>> theirs
             density_class = classify_density(layout, layout_model)
 
             final_html = render_slide_html(
                 {
+<<<<<<< ours
                     **slide_data,
+=======
+                    **effective_slide_data,
+>>>>>>> theirs
                     "title": generated_content.get("title", slide_title),
                     "layout": layout,
                 },
