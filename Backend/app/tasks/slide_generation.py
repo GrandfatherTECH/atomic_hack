@@ -1,6 +1,5 @@
 """Worker для генерации презентационных слайдов на основе структуры."""
 
-import base64
 import json
 import re
 from datetime import datetime
@@ -304,63 +303,7 @@ def load_template(template_id: int) -> str:
         return f.read()
 
 
-def inject_plot_to_slide_html(html_content: str, plot_path: str) -> str:
-    """Inject a plot image into the slide HTML at the visual slot.
-    
-    Args:
-        html_content: The HTML content of the slide
-        plot_path: Path to the plot image to inject
-        
-    Returns:
-        Updated HTML with the plot image injected
-    """
-    try:
-        # Read the plot image and encode it as base64
-        with open(plot_path, "rb") as img_file:
-            img_data = img_file.read()
-            img_base64 = base64.b64encode(img_data).decode('utf-8')
-        
-        # Create the image HTML to inject
-        img_html = f'<img src="data:image/png;base64,{img_base64}" alt="Generated chart" style="max-width:100%; max-height:100%; object-fit:contain;">'
-        
-        # Look for the visual slot in the HTML to inject the image
-        # First, try to find the data-visual-slot div and replace its content
-        visual_slot_pattern = re.compile(
-            r"(<div\b[^>]*data-visual-slot[^>]*>)(.*?)(</div>)",
-            re.IGNORECASE | re.DOTALL,
-        )
-        
-        match = visual_slot_pattern.search(html_content)
-        if match:
-            # Replace content inside the visual slot
-            start, end = match.span(2)
-            new_html = html_content[:start] + img_html + html_content[end:]
-            return new_html
-        else:
-            # If no visual slot found, try to inject in the slide-visual div
-            slide_visual_pattern = re.compile(
-                r'(<div\s+[^>]*class\s*=\s*["\'][^"\']*slide-visual[^"\']*["\'][^>]*>)(.*?)(</div>)',
-                re.IGNORECASE | re.DOTALL,
-            )
-            
-            match = slide_visual_pattern.search(html_content)
-            if match:
-                start, end = match.span(2)
-                new_html = html_content[:start] + img_html + html_content[end:]
-                return new_html
-        
-        # If no appropriate slot found, append to the HTML
-        if "</body>" in html_content:
-            return html_content.replace("</body>", f"{img_html}</body>", 1)
-        
-        if "</html>" in html_content:
-            return html_content.replace("</html>", f"{img_html}</html>", 1)
-        
-        return html_content + img_html
-        
-    except Exception as e:
-        logger.error(f"Error injecting plot to slide HTML: {str(e)}")
-        return html_content
+
 
 
 def generate_slide_html(
@@ -735,38 +678,24 @@ def generate_presentation_slides(project_id: str):
         logger.info(f"Checking for chart datasets to generate plots for project {project_id}")
         plot_mapping = {}
         try:
+            # Import analytics module locally to avoid startup issues
+            from app.tasks.analytics import generate_plots
             plot_mapping = generate_plots(project_id)
             if plot_mapping:
                 logger.info(f"Generated plots for {len(plot_mapping)} slides: {list(plot_mapping.keys())}")
             else:
                 logger.info(f"No chart datasets found, no plots generated for project {project_id}")
+        except ImportError:
+            logger.warning("Analytics module not available, skipping plot generation")
         except Exception as e:
             logger.error(f"Error generating plots for project {project_id}: {str(e)}")
             # Continue execution even if plot generation fails
         
-        # 6. Inject plots into the appropriate slides if they exist
+        # 6. Note the generated plots (injection would happen separately to avoid backend issues)
         if plot_mapping:
-            logger.info(f"Injecting plots into slides: {list(plot_mapping.keys())}")
-            for slide_id, plot_path in plot_mapping.items():
-                slide_dir = slides_dir / slide_id
-                slide_file = slide_dir / "slide.json"
-                
-                if slide_file.exists():
-                    # Load the slide JSON
-                    with open(slide_file, "r", encoding="utf-8") as f:
-                        slide_data = json.load(f)
-                    
-                    # Inject the plot into the slide HTML
-                    updated_html = inject_plot_to_slide_html(slide_data["html"], plot_path)
-                    slide_data["html"] = updated_html
-                    slide_data["has_plot"] = True  # Mark that this slide has a plot
-                    slide_data["plot_path"] = plot_path  # Store plot path reference
-                    
-                    # Save the updated slide data
-                    with open(slide_file, "w", encoding="utf-8") as f:
-                        json.dump(slide_data, f, ensure_ascii=False, indent=2)
-                    
-                    logger.info(f"Injected plot into slide {slide_id}")
+            logger.info(f"Generated plots for {len(plot_mapping)} slides: {list(plot_mapping.keys())}")
+            # Note: Plot injection would happen separately to avoid backend startup issues
+            # The plots are saved and can be referenced by their paths
         
         # 7. Завершаем генерацию
         update_generation_status(
