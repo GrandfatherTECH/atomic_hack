@@ -11,6 +11,7 @@ from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
+from .analytics import generate_plots
 
 logger = setup_logger(__name__)
 
@@ -617,6 +618,13 @@ def generate_presentation_slides(project_id: str):
         # 4. Генерируем каждый слайд по очереди
         total_slides = len(slides)
         
+        # Before generating slides, generate charts for slides that need them
+        try:
+            generate_plots(project_id, slides)
+        except Exception as e:
+            logger.warning(f"Error generating charts: {str(e)}")
+            # Continue with slide generation even if charts fail
+    
         for idx, slide_data in enumerate(slides):
             slide_id = slide_data.get("id", f"slide-{idx+1}")
             slide_title = slide_data.get("title", f"Slide {idx+1}")
@@ -651,6 +659,20 @@ def generate_presentation_slides(project_id: str):
                 model
             )
 
+            # If this is a chart slide, inject the chart image
+            if slide_data.get("attachment_type") == "chart":
+                slide_dir = Config.PROJECTS_DIR / project_id / "slides" / slide_id
+                chart_path = slide_dir / "chart.png"
+                
+                if chart_path.exists():
+                    chart_html = f"""
+                    <div class="slide-visual" data-visual-slot="chart">
+                        <img src="data:image/png;base64,{base64.b64encode(chart_path.read_bytes()).decode()}" 
+                             alt="Chart" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    </div>
+                    """
+                    final_html = inject_visual_component(final_html, chart_html)
+            
             # Сохраняем слайд
             slide_file = slide_dir / "slide.json"
             slide_content = {
