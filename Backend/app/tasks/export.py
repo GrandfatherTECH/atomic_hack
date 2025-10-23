@@ -205,21 +205,6 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         .slide:last-child {{
             page-break-after: auto;
         }}
-        
-        /* Add support for chart images */
-        .slide-visual {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .slide-visual img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
     </style>
 </head>
 <body>
