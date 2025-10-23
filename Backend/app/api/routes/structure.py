@@ -280,8 +280,8 @@ async def generate_presentation_structure(
       "template": 3,
       "attachment_type": "chart",
       "chart_dataset": {
-            'month': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-            'sales': [120, 150, 180, 160, 200, 240],
+            "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+            "sales": [120, 150, 180, 160, 200, 240],
         }
     }},
     {{
