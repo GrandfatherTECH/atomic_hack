@@ -10,7 +10,6 @@ from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
-from app.tasks.slide_templates import build_slide_html
 
 logger = setup_logger(__name__)
 
@@ -141,26 +140,6 @@ def load_template(template_id: int) -> str:
 
 
 def generate_slide_html(
-    template_html: str,
-    slide_data: Dict[str, Any],
-    generated_content: Dict[str, Any],
-    model: str,
-) -> str:
-    """Render slide HTML via deterministic templates with an LLM fallback."""
-
-    try:
-        html = build_slide_html(slide_data, generated_content)
-        if html and html.strip():
-            logger.debug("Rendered slide using deterministic template pipeline")
-            return html
-    except Exception as template_error:  # pragma: no cover - safety net
-        logger.error(f"Deterministic slide rendering failed: {template_error}")
-
-    logger.info("Falling back to LLM HTML generation for slide")
-    return _generate_slide_html_with_llm(template_html, slide_data, generated_content, model)
-
-
-def _generate_slide_html_with_llm(
     template_html: str,
     slide_data: Dict[str, Any],
     generated_content: Dict[str, Any],
