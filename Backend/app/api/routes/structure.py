@@ -18,6 +18,8 @@ from app.core.ai_models import (
 
 router = APIRouter(tags=["Structure"])
 
+export_json_structure: Dict[str, Any] = {}
+
 
 class StructureGenerationRequest(BaseModel):
     """Request model for structure generation"""
@@ -121,18 +123,14 @@ async def generate_presentation_structure(
     logger = setup_logger(__name__)
     
     try:
-        # Validate model more strictly
+        # Validate model
         model = request.model or DEFAULT_MODEL
         model_config = get_model_by_id(model)
         if not model_config:
-            logger.error(f"Invalid model selected: {model}")
-            model = DEFAULT_MODEL
-            model_config = get_model_by_id(model)
-            if not model_config:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"No valid model found. Available models: {[m['id'] for m in AVAILABLE_MODELS]}"
-                )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid model: {model}. Available models: {[m['id'] for m in AVAILABLE_MODELS]}"
+            )
         
         # Step 1: Get summary from OpenSearch (top 10 chunks)
         search_body = {
@@ -414,14 +412,18 @@ async def generate_presentation_structure(
             "prompt": user_input,
         }
         
-        # Save structure first before returning
+        # Update the global variable correctly
+        global export_json_structure
+        export_json_structure = structure_data.copy()
+
+        # Step 4: Save result to /data/projects/{id}/slides/drafts.json
         project_slides_dir = Path("data") / "projects" / project_id / "slides"
         project_slides_dir.mkdir(parents=True, exist_ok=True)
         
         drafts_path = project_slides_dir / "drafts.json"
         with open(drafts_path, "w", encoding="utf-8") as f:
             json.dump(structure_data, f, ensure_ascii=False, indent=2)
-            
+        
         return structure_data
         
     except HTTPException:

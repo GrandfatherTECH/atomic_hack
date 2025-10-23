@@ -10,6 +10,7 @@ logger = setup_logger(__name__)
 def generate_chart_for_slide(chart_dataset: Dict[str, Any], output_path: Path) -> Optional[str]:
     """Generate a chart from dataset and save it to the specified path"""
     try:
+        # Add more robust error checking
         if not chart_dataset:
             logger.error("Empty chart dataset")
             return None
@@ -17,40 +18,44 @@ def generate_chart_for_slide(chart_dataset: Dict[str, Any], output_path: Path) -
         if not isinstance(chart_dataset, dict):
             logger.error(f"Invalid chart dataset type: {type(chart_dataset)}")
             return None
-
-        # Ensure we have the correct data structure
-        if len(chart_dataset) != 2:
-            logger.error(f"Expected 2 columns in dataset, got {len(chart_dataset)}")
+            
+        # Convert string values to numbers if needed
+        for key, values in chart_dataset.items():
+            if isinstance(values, list) and all(isinstance(v, (int, float, str)) for v in values):
+                chart_dataset[key] = [float(v) if isinstance(v, (int, str)) else v for v in values]
+        
+        # Get the column names (should be exactly 2)
+        columns = list(chart_dataset.keys())
+        if len(columns) != 2:
+            logger.error(f"Expected 2 columns, got {len(columns)}")
             return None
-
-        # Create DataFrame safely
-        try:
-            df = pd.DataFrame(chart_dataset)
-        except Exception as e:
-            logger.error(f"Failed to create DataFrame: {str(e)}")
-            return None
-
-        # Create and save chart
+            
+        # Create DataFrame
+        df = pd.DataFrame(chart_dataset)
+        
+        # Create figure with specific size for slides
         plt.figure(figsize=(12, 8))
-        try:
-            x_col, y_col = df.columns
-            sns.barplot(data=df, x=x_col, y=y_col)
-            plt.title(f"{y_col} by {x_col}")
-            plt.xticks(rotation=45)
-            plt.tight_layout()
-            
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            plt.savefig(output_path, dpi=300, bbox_inches='tight')
-            plt.close()
-            
-            return f'<img src="{output_path.name}" alt="Data visualization" style="width:100%; height:auto;">'
-        except Exception as e:
-            logger.error(f"Failed to generate chart: {str(e)}")
-            plt.close()
-            return None
-            
+        
+        # Create chart using seaborn
+        sns.barplot(data=df, x=columns[0], y=columns[1])
+        
+        # Customize appearance
+        plt.title(f"{columns[1]} by {columns[0]}")
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+        
+        # Ensure output directory exists
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        # Save chart
+        plt.savefig(output_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        
+        # Return HTML for embedding
+        return f'<img src="{output_path.name}" alt="Data visualization" style="width:100%; height:auto;">'
+    
     except Exception as e:
-        logger.error(f"Error in chart generation: {str(e)}")
+        logger.error(f"Error generating chart: {str(e)}")
         return None
 
 
