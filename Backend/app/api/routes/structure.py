@@ -196,7 +196,6 @@ async def generate_presentation_structure(
       "title": "Заголовок слайда",
       "layout": "title_bullets",
       "content": ["Пункт 1", "Пункт 2", "Пункт 3"],
-      "template": 1,
       "attachment_type": "none"
     }}
   ]
@@ -208,11 +207,6 @@ async def generate_presentation_structure(
 3. "diagram" - Диаграмма/схема (используй когда нужно показать процесс, иерархию, связи)
 4. "chart" - График/диаграмма с данными (используй когда есть числовые данные, статистика)
 
-ШАБЛОНЫ СЛАЙДОВ (template):
-1. Шаблон 1 - Для титульных страниц, вводных слайдов
-3. Шаблон 3 - Для текстовой информации с графикой (по умолчанию)
-5. Шаблон 5 - Для структурированного контента, таблиц, списков
-
 ТИПЫ ПРИЛОЖЕНИЙ (attachment_type):
 - "none" - Слайд без картинок, диаграмм и графиков (только текст)
 - "image" - Слайд с картинкой или фотографией
@@ -220,16 +214,17 @@ async def generate_presentation_structure(
 
 ПРАВИЛА:
 - Создавай от 5 до 10 слайдов
-- Первый слайд должен быть титульным (title_bullets с кратким введением, template=1, attachment_type="none")
+- Первый слайд должен быть титульным (layout="title_bullets" с кратким введением, attachment_type="none")
 - Последний слайд должен содержать выводы или призыв к действию
 - Используй разнообразие типов слайдов (не делай все слайды одного типа)
 - Каждый пункт content должен быть информативным и законченным
 - Для chart и diagram добавляй в content описание того, что должно быть показано
 - Все тексты должны быть на том же языке, что и исходный контент
-- ОБЯЗАТЕЛЬНО указывай template (1, 3 или 5) и attachment_type ("none", "image" или "chart") для каждого слайда
+- ОБЯЗАТЕЛЬНО указывай attachment_type ("none", "image" или "chart") для каждого слайда
 - Для слайдов с layout="chart" или layout="diagram" используй attachment_type="chart"
 - Для слайдов с изображениями используй attachment_type="image"
 - Для текстовых слайдов используй attachment_type="none"
+- Для diagram перечисляй шаги процесса или элементы системы в порядке выполнения
 
 ПРИМЕР ПРАВИЛЬНОГО ВЫВОДА:
 {{
@@ -249,7 +244,6 @@ async def generate_presentation_structure(
         "Тренды 2025 года в индустрии",
         "Практическое применение инструментов"
       ],
-      "template": 1,
       "attachment_type": "none"
     }},
     {{
@@ -264,7 +258,6 @@ async def generate_presentation_structure(
         "Next.js - React метафреймворк",
         "TypeScript - типизированный JavaScript"
       ],
-      "template": 5,
       "attachment_type": "none"
     }},
     {{
@@ -277,7 +270,6 @@ async def generate_presentation_structure(
         "Разработка и тестирование компонентов",
         "Деплой и мониторинг приложения"
       ],
-      "template": 3,
       "attachment_type": "chart"
     }},
     {{
@@ -290,7 +282,6 @@ async def generate_presentation_structure(
         "Angular: 15% разработчиков",
         "Другие: 25% разработчиков"
       ],
-      "template": 3,
       "attachment_type": "chart"
     }},
     {{
@@ -303,7 +294,6 @@ async def generate_presentation_structure(
         "Автоматизированное тестирование кода",
         "Непрерывная интеграция и доставка"
       ],
-      "template": 3,
       "attachment_type": "none"
     }},
     {{
@@ -315,7 +305,6 @@ async def generate_presentation_structure(
         "Важно следить за трендами индустрии",
         "Постоянное обучение - ключ к успеху"
       ],
-      "template": 3,
       "attachment_type": "none"
     }}
   ]
