@@ -1,4 +1,4 @@
-﻿import json
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -70,11 +70,14 @@ async def get_slides_with_variants(project_id: str):
                     "order": slide_data.get("order", 0),
                     "title": slide_data.get("title", ""),
                     "layout": slide_data.get("layout", "title_bullets"),
-                    "template": slide_data.get("template", 3),
+                    "density": slide_data.get("density", "comfortable"),
                     "attachment_type": slide_data.get("attachment_type", "none"),
+                    "content": slide_data.get("content", {}),
                     "html": slide_data.get("html", ""),
                     "status": slide_data.get("status", "generated"),
-                    "generated_at": slide_data.get("generated_at")
+                    "generated_at": slide_data.get("generated_at"),
+                    "render": slide_data.get("render"),
+                    "source": slide_data.get("source"),
                 })
                 continue
             

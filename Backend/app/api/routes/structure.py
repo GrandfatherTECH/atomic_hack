@@ -27,6 +27,64 @@ class StructureGenerationRequest(BaseModel):
     model: Optional[str] = DEFAULT_MODEL
 
 
+def extract_json_object(text: str) -> Optional[str]:
+    """Extract the first balanced JSON object from raw model output."""
+
+    if not text:
+        return None
+
+    in_string = False
+    escape_next = False
+    depth = 0
+    start_idx: Optional[int] = None
+
+    for idx, char in enumerate(text):
+        if escape_next:
+            escape_next = False
+            continue
+
+        if char == "\\":
+            escape_next = True
+            continue
+
+        if char == '"':
+            in_string = not in_string
+            continue
+
+        if in_string:
+            continue
+
+        if char == "{":
+            if depth == 0:
+                start_idx = idx
+            depth += 1
+        elif char == "}" and depth > 0:
+            depth -= 1
+            if depth == 0 and start_idx is not None:
+                return text[start_idx: idx + 1]
+
+    return None
+
+
+def load_json_with_recovery(payload: str) -> dict:
+    """Parse JSON, attempting to trim stray characters if needed."""
+
+    text = (payload or "").strip()
+    if not text:
+        raise json.JSONDecodeError("Empty JSON payload", text, 0)
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as first_error:
+        candidate = extract_json_object(text)
+        if candidate and candidate != text:
+            try:
+                return json.loads(candidate)
+            except json.JSONDecodeError:
+                pass
+        raise first_error
+
+
 @router.post("/{project_id}/structure")
 async def generate_structure(project_id: str):
     return {"message": f"Generate structure for project {project_id}"}
@@ -195,23 +253,17 @@ async def generate_presentation_structure(
       "id": "slide-1",
       "title": "Заголовок слайда",
       "layout": "title_bullets",
-      "content": ["Пункт 1", "Пункт 2", "Пункт 3"],
-      "template": 1,
+      "content": ["Подробный пункт 1 из двух-трех предложений", "Подробный пункт 2", "Подробный пункт 3"],
       "attachment_type": "none"
     }}
   ]
 }}
 
 ДОСТУПНЫЕ ТИПЫ СЛАЙДОВ (layout):
-1. "title_bullets" - Заголовок + список пунктов (3-5 пунктов, каждый до 100 символов)
-2. "two_column" - Две колонки текста (по 3-4 пункта в каждой)
-3. "diagram" - Диаграмма/схема (используй когда нужно показать процесс, иерархию, связи)
-4. "chart" - График/диаграмма с данными (используй когда есть числовые данные, статистика)
-
-ШАБЛОНЫ СЛАЙДОВ (template):
-1. Шаблон 1 - Для титульных страниц, вводных слайдов
-3. Шаблон 3 - Для текстовой информации с графикой (по умолчанию)
-5. Шаблон 5 - Для структурированного контента, таблиц, списков
+1. "title_bullets" - Заголовок + список пунктов (3-5 пунктов, каждый минимум 2-3 предложения и 180-240 символов с конкретными цифрами)
+2. "two_column" - Две колонки текста (по 3-4 пункта в каждой, каждый пункт минимум 2 предложения и обязательные факты/метрики)
+3. "diagram" - Диаграмма/схема (для описания процесса; каждый шаг опиши двумя предложениями с ответственными и результатом)
+4. "chart" - График/диаграмма с данными (каждый пункт содержит value и пояснение из 2 предложений с числовыми ссылками)
 
 ТИПЫ ПРИЛОЖЕНИЙ (attachment_type):
 - "none" - Слайд без картинок, диаграмм и графиков (только текст)
@@ -220,16 +272,17 @@ async def generate_presentation_structure(
 
 ПРАВИЛА:
 - Создавай от 5 до 10 слайдов
-- Первый слайд должен быть титульным (title_bullets с кратким введением, template=1, attachment_type="none")
+- Первый слайд должен быть титульным (layout="title_bullets" с кратким введением, attachment_type="none")
 - Последний слайд должен содержать выводы или призыв к действию
 - Используй разнообразие типов слайдов (не делай все слайды одного типа)
-- Каждый пункт content должен быть информативным и законченным
-- Для chart и diagram добавляй в content описание того, что должно быть показано
+- Каждый пункт content должен содержать минимум 2 предложения с конкретными цифрами, результатами или примерами
+- Для chart и diagram добавляй в content описание того, что должно быть показано и как интерпретировать данные
 - Все тексты должны быть на том же языке, что и исходный контент
-- ОБЯЗАТЕЛЬНО указывай template (1, 3 или 5) и attachment_type ("none", "image" или "chart") для каждого слайда
+- ОБЯЗАТЕЛЬНО указывай attachment_type ("none", "image" или "chart") для каждого слайда
 - Для слайдов с layout="chart" или layout="diagram" используй attachment_type="chart"
 - Для слайдов с изображениями используй attachment_type="image"
 - Для текстовых слайдов используй attachment_type="none"
+- Для diagram перечисляй шаги процесса или элементы системы в порядке выполнения
 
 ПРИМЕР ПРАВИЛЬНОГО ВЫВОДА:
 {{
@@ -249,7 +302,6 @@ async def generate_presentation_structure(
         "Тренды 2025 года в индустрии",
         "Практическое применение инструментов"
       ],
-      "template": 1,
       "attachment_type": "none"
     }},
     {{
@@ -264,7 +316,6 @@ async def generate_presentation_structure(
         "Next.js - React метафреймворк",
         "TypeScript - типизированный JavaScript"
       ],
-      "template": 5,
       "attachment_type": "none"
     }},
     {{
@@ -277,7 +328,6 @@ async def generate_presentation_structure(
         "Разработка и тестирование компонентов",
         "Деплой и мониторинг приложения"
       ],
-      "template": 3,
       "attachment_type": "chart"
     }},
     {{
@@ -290,7 +340,6 @@ async def generate_presentation_structure(
         "Angular: 15% разработчиков",
         "Другие: 25% разработчиков"
       ],
-      "template": 3,
       "attachment_type": "chart"
     }},
     {{
@@ -303,7 +352,6 @@ async def generate_presentation_structure(
         "Автоматизированное тестирование кода",
         "Непрерывная интеграция и доставка"
       ],
-      "template": 3,
       "attachment_type": "none"
     }},
     {{
@@ -315,7 +363,6 @@ async def generate_presentation_structure(
         "Важно следить за трендами индустрии",
         "Постоянное обучение - ключ к успеху"
       ],
-      "template": 3,
       "attachment_type": "none"
     }}
   ]
@@ -379,10 +426,10 @@ async def generate_presentation_structure(
         
         # Parse the JSON response
         try:
-            structure_data = json.loads(structure_json_str)
+            structure_data = load_json_with_recovery(structure_json_str)
         except json.JSONDecodeError as je:
             raise HTTPException(
-                status_code=500, 
+                status_code=500,
                 detail=f"Invalid JSON response from LLM: {str(je)}"
             )
         
