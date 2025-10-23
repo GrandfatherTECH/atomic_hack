@@ -12,6 +12,9 @@ from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
 
+# Import analytics module
+from .analytics import generate_plots_from_structure
+
 logger = setup_logger(__name__)
 
 
@@ -112,6 +115,29 @@ def inject_visual_component(html: str, visual_markup: str) -> str:
         return html.replace("</html>", f"{visual_markup}</html>", 1)
 
     return html + visual_markup
+
+
+def inject_plot_into_slide(html: str, plot_path: str) -> str:
+    """Inject generated plot image into the slide template at the visual slot."""
+    
+    if not html or not plot_path:
+        return html
+
+    # Create image HTML for the plot
+    plot_html = f'<img src="{plot_path}" alt="Generated Chart" style="max-width: 100%; max-height: 100%; object-fit: contain;">'
+    
+    match = VISUAL_SLOT_PATTERN.search(html)
+    if match:
+        start, end = match.span(2)
+        return html[:start] + plot_html + html[end:]
+
+    if "</body>" in html:
+        return html.replace("</body>", f"{plot_html}</body>", 1)
+
+    if "</html>" in html:
+        return html.replace("</html>", f"{plot_html}</html>", 1)
+
+    return html + plot_html
 
 
 def build_chart_markup(generated_content: Dict[str, Any]) -> Optional[str]:
@@ -671,12 +697,57 @@ def generate_presentation_slides(project_id: str):
             
             logger.info(f"Generated slide {slide_id} ({idx+1}/{total_slides})")
         
-        # 5. Завершаем генерацию
+        # 5. Generate plots from chart datasets in structure
+        update_generation_status(
+            task_id,
+            "running",
+            0.95,  # Almost done, but plots generation in progress
+            f"Генерация графиков и диаграмм (всего слайдов: {total_slides})"
+        )
+        
+        plot_paths = generate_plots_from_structure(structure, project_id)
+        logger.info(f"Generated {len(plot_paths)} plots for project {project_id}")
+        
+        # Inject plots into the appropriate slides that have chart datasets
+        for idx, slide_data in enumerate(slides):
+            slide_id = slide_data.get("id", f"slide-{idx+1}")
+            slide_dir = slides_dir / slide_id
+            slide_file = slide_dir / "slide.json"
+            
+            # Load the slide JSON to get HTML
+            with open(slide_file, "r", encoding="utf-8") as f:
+                slide_content = json.load(f)
+            
+            # Check if this slide has a chart dataset that would generate a plot
+            if 'chart_dataset' in slide_data and any(slide_id in plot_path for plot_path in plot_paths):
+                # Find the corresponding plot for this slide
+                slide_plot_path = None
+                for plot_path in plot_paths:
+                    if f"plot_{slide_id}_" in plot_path:
+                        slide_plot_path = plot_path
+                        break
+                
+                if slide_plot_path:
+                    # Inject the plot into the slide's HTML
+                    updated_html = inject_plot_into_slide(slide_content["html"], f"plots/{Path(slide_plot_path).name}")
+                    slide_content["html"] = updated_html
+                    
+                    # Update the attachment_type to reflect that we have a chart
+                    if slide_content["attachment_type"] == "none":
+                        slide_content["attachment_type"] = "chart"
+                    
+                    logger.info(f"Injected plot into slide {slide_id}")
+            
+            # Save the updated slide content back to file
+            with open(slide_file, "w", encoding="utf-8") as f:
+                json.dump(slide_content, f, ensure_ascii=False, indent=2)
+        
+        # 6. Завершаем генерацию
         update_generation_status(
             task_id,
             "completed",
             1.0,
-            f"Презентация сгенерирована успешно! Всего слайдов: {total_slides}"
+            f"Презентация сгенерирована успешно! Всего слайдов: {total_slides}, графиков: {len(plot_paths)}"
         )
         
         # Обновляем статус проекта
