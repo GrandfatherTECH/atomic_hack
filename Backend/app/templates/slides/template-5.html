@@ -23,41 +23,39 @@
       overflow: hidden;
     }
 
-    .slide::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(125deg, rgba(248, 250, 252, 0.95) 0%, rgba(241, 245, 249, 0.92) 48%, rgba(226, 232, 240, 0.88) 100%);
-    }
-
     .slide-inner {
       position: relative;
       z-index: 1;
       display: flex;
       flex-direction: column;
-      gap: 40px;
-      padding: 110px 140px 120px 140px;
-      height: 100%;
+      gap: 36px;
+      padding: 82px 104px 88px 104px;
+      margin: 56px 72px;
+      height: calc(100% - 112px);
+      background: linear-gradient(135deg, rgba(248, 250, 252, 0.84) 0%, rgba(241, 245, 249, 0.7) 100%);
+      border-radius: 40px;
+      box-shadow: 0 32px 80px rgba(15, 23, 42, 0.22);
+      backdrop-filter: blur(6px);
     }
 
     .slide-header {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       max-width: 1200px;
     }
 
     .slide-title {
       margin: 0;
-      font-size: 54px;
-      line-height: 1.15;
+      font-size: clamp(40px, 3vw, 54px);
+      line-height: 1.12;
       font-weight: 700;
       color: #0f172a;
     }
 
     .slide-subtitle {
       margin: 0;
-      font-size: 22px;
+      font-size: clamp(18px, 1.25vw, 22px);
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -65,21 +63,29 @@
     }
 
     .slide-table {
-      background: rgba(248, 250, 252, 0.94);
+      background: rgba(248, 250, 252, 0.96);
       border-radius: 28px;
-      padding: 32px 36px;
-      border: 1px solid rgba(15, 91, 174, 0.15);
-      box-shadow: 0 32px 80px rgba(15, 23, 42, 0.06);
+      padding: 30px 34px;
+      border: 1px solid rgba(15, 91, 174, 0.18);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 20px;
+      min-height: 0;
       overflow: hidden;
+    }
+
+    .table-scroll {
+      overflow-y: auto;
+      max-height: 100%;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(15, 91, 174, 0.45) transparent;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 22px;
+      font-size: clamp(18px, 1.15vw, 22px);
       line-height: 1.45;
       color: #0f172a;
     }
@@ -88,9 +94,10 @@
       background: linear-gradient(135deg, rgba(15, 91, 174, 0.95), rgba(56, 189, 248, 0.85));
       color: #f8fafc;
       font-weight: 700;
-      padding: 18px 24px;
+      padding: 16px 22px;
       text-align: left;
-      border-right: 1px solid rgba(255, 255, 255, 0.2);
+      border-right: 1px solid rgba(255, 255, 255, 0.22);
+      white-space: nowrap;
     }
 
     thead th:last-child {
@@ -98,13 +105,14 @@
     }
 
     tbody tr:nth-child(even) {
-      background: rgba(15, 91, 174, 0.06);
+      background: rgba(15, 91, 174, 0.08);
     }
 
     tbody td {
-      padding: 18px 24px;
+      padding: 16px 22px;
       vertical-align: top;
-      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+      overflow-wrap: anywhere;
     }
 
     tbody tr:last-child td {
@@ -115,18 +123,30 @@
       font-weight: 600;
       min-width: 120px;
       color: rgba(15, 23, 42, 0.85);
+      white-space: nowrap;
     }
 
     .table-note {
-      font-size: 18px;
+      font-size: clamp(16px, 1vw, 18px);
       color: rgba(15, 23, 42, 0.6);
       line-height: 1.5;
     }
 
     .slide-footer {
       margin-top: auto;
-      font-size: 20px;
-      color: rgba(15, 23, 42, 0.6);
+      font-size: clamp(17px, 1vw, 20px);
+      color: rgba(15, 23, 42, 0.62);
+    }
+
+    @media (max-width: 1600px) {
+      .slide-inner {
+        margin: 40px 52px;
+        padding: 68px 80px 72px;
+      }
+
+      .slide-table {
+        padding: 24px 28px;
+      }
     }
   </style>
 </head>
@@ -138,32 +158,34 @@
         <h1 class="slide-title">Требования по заполнению ключевых разделов презентации</h1>
       </header>
       <section class="slide-table">
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 140px;">№</th>
-              <th style="width: 360px;">Раздел</th>
-              <th>Ключевые требования и пояснения</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="table-label">1</td>
-              <td class="table-label">Резюме проекта</td>
-              <td>Сформулируйте стратегическую цель, ожидаемый эффект, срок реализации и ответственных исполнителей.</td>
-            </tr>
-            <tr>
-              <td class="table-label">2</td>
-              <td class="table-label">Описание проекта</td>
-              <td>Подробно опишите ключевые этапы, технологии и ресурсы. Укажите зависимости и критические факторы успеха.</td>
-            </tr>
-            <tr>
-              <td class="table-label">3</td>
-              <td class="table-label">Экономика и эффекты</td>
-              <td>Покажите финансовую модель, инвестиционные потребности, ожидаемые показатели и чувствительность к рискам.</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 120px;">№</th>
+                <th style="width: 360px;">Раздел</th>
+                <th>Ключевые требования и пояснения</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="table-label">1</td>
+                <td class="table-label">Резюме проекта</td>
+                <td>Сформулируйте стратегическую цель, ожидаемый эффект, срок реализации и ответственных исполнителей.</td>
+              </tr>
+              <tr>
+                <td class="table-label">2</td>
+                <td class="table-label">Описание проекта</td>
+                <td>Подробно опишите ключевые этапы, технологии и ресурсы. Укажите зависимости и критические факторы успеха.</td>
+              </tr>
+              <tr>
+                <td class="table-label">3</td>
+                <td class="table-label">Экономика и эффекты</td>
+                <td>Покажите финансовую модель, инвестиционные потребности, ожидаемые показатели и чувствительность к рискам.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div class="table-note">Дополняйте таблицу новыми строками по мере необходимости, сохраняя читаемость и структурированность информации.</div>
       </section>
       <div class="slide-footer">Источник: внутренняя методика подготовки презентаций ГК «Росатом»</div>
