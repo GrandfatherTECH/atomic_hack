@@ -11,6 +11,8 @@ from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
 from app.core.task_queue import task_queue
 from app.core.config import Config
+from app.tasks.analytics import generate_plots
+import base64
 
 logger = setup_logger(__name__)
 
@@ -564,6 +566,71 @@ def generate_slide_content(
         }
 
 
+def inject_chart_images(project_id: str, slides_data: list) -> None:
+    """Inject generated chart images into slides that need them"""
+    logger.info(f"Starting chart image injection for project {project_id}")
+    
+    try:
+        # Generate plots
+        plot_paths = generate_plots(project_id, slides_data)
+        if not plot_paths:
+            logger.info("No charts to generate")
+            return
+            
+        # Map plot paths to slides that need charts
+        plot_idx = 0
+        slides_dir = Config.PROJECTS_DIR / project_id / "slides"
+        
+        for slide_data in slides_data:
+            if not isinstance(slide_data, dict):
+                continue
+                
+            slide_id = slide_data.get("slide_id")
+            if not slide_id:
+                continue
+                
+            slide_dir = slides_dir / slide_id
+            slide_file = slide_dir / "slide.json"
+            
+            if not slide_file.exists():
+                continue
+                
+            with open(slide_file, "r", encoding="utf-8") as f:
+                slide_content = json.load(f)
+            
+            # Check if this slide needs a chart
+            if slide_content.get("attachment_type") == "chart" and plot_idx < len(plot_paths):
+                try:
+                    # Read the plot image
+                    with open(plot_paths[plot_idx], "rb") as img_file:
+                        img_data = base64.b64encode(img_file.read()).decode()
+                    
+                    # Create image HTML
+                    img_html = f'<img src="data:image/png;base64,{img_data}" alt="Chart" style="max-width:100%;height:auto;" />'
+                    
+                    # Find the visual slot and inject image
+                    html = slide_content.get("html", "")
+                    if '<div class="slide-visual"' in html:
+                        html = html.replace(
+                            '<div class="visual-placeholder">',
+                            f'<div class="visual-placeholder" style="display:none;"></div><div class="chart-image">{img_html}'
+                        )
+                        
+                        # Update slide content
+                        slide_content["html"] = html
+                        with open(slide_file, "w", encoding="utf-8") as f:
+                            json.dump(slide_content, f, ensure_ascii=False, indent=2)
+                        
+                        logger.info(f"Injected chart image into slide {slide_id}")
+                        plot_idx += 1
+                
+                except Exception as e:
+                    logger.error(f"Error injecting chart into slide {slide_id}: {str(e)}")
+                    continue
+    
+    except Exception as e:
+        logger.error(f"Error during chart injection: {str(e)}")
+
 def generate_presentation_slides(project_id: str):
     """
     Главная функция для генерации всех слайдов презентации
@@ -689,6 +756,22 @@ def generate_presentation_slides(project_id: str):
             
             with open(project_meta_path, "w", encoding="utf-8") as f:
                 json.dump(project_meta, f, ensure_ascii=False, default=str)
+        
+        # After all slides are generated, inject charts
+        slides_data = []
+        for slide_dir in slides_dir.iterdir():
+            if not slide_dir.is_dir():
+                continue
+                
+            slide_file = slide_dir / "slide.json"
+            if not slide_file.exists():
+                continue
+                
+            with open(slide_file, "r", encoding="utf-8") as f:
+                slides_data.append(json.load(f))
+        
+        # Inject charts after all slides are generated
+        inject_chart_images(project_id, slides_data)
         
         return {
             "status": "success",

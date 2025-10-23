@@ -1,28 +1,62 @@
 import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
-import os
-from ..api.routes.structure import export_json_structure
-from ..core.config import Config
+from pathlib import Path
+from app.core.logger import setup_logger
+
+logger = setup_logger(__name__)
 
 
-def generate_plots():
+def generate_plots(project_id: str, slides_data: list) -> list:
+    """Generate plots from chart datasets in slides
 
-    datasets = []
+    Args:
+        project_id: ID of the project
+        slides_data: List of slide data containing chart_datasets
 
-    #looking for chart datasets
-    for slides in export_json_structure:
-        if 'chart_dataset' in slides:
-            datasets.append(slides['chart_dataset'])
+    Returns:
+        List of paths to generated plot images
+    """
+    plot_paths = []
 
-    #converting the datasets into pandas
-    dfs = []
-    for i in datasets:
-        dfs.append(pd.DataFrame(i))
+    # Create plots directory if it doesn't exist
+    plots_dir = Path("data") / "projects" / project_id / "plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
 
-    for i in range(len(dfs)):
-        plt.figure(figsize=(8, 6))
-        sns.displot(data=dfs[i], x=dfs[i][0], y=dfs[i][1])
-        plt.savefig(f"../static/plots")
+    for idx, slide in enumerate(slides_data):
+        if not isinstance(slide, dict):
+            continue
 
-    
+        generated_content = slide.get("generated_content", {})
+        dataset = None
+
+        # Try to find chart_dataset in different possible locations
+        if "chart_dataset" in generated_content:
+            dataset = generated_content["chart_dataset"]
+        elif "data" in generated_content:
+            dataset = generated_content["data"]
+
+        if dataset:
+            try:
+                # Convert dataset to pandas DataFrame
+                df = pd.DataFrame(dataset)
+
+                # Create the plot
+                plt.figure(figsize=(12, 8))
+                sns.displot(data=df, x=df.columns[0], y=df.columns[1])
+
+                # Save plot
+                plot_path = plots_dir / f"plot_{idx}.png"
+                plt.savefig(plot_path)
+                plt.close()
+
+                plot_paths.append(plot_path)
+                logger.info(f"Generated plot {plot_path}")
+
+            except Exception as e:
+                logger.error(f"Error generating plot for slide {idx}: {str(e)}")
+                continue
+
+    return plot_paths
+
+
