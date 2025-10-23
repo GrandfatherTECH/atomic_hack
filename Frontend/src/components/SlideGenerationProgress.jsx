@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PropTypes from 'prop-types';
 import useProjectStore from '../store/projectStore';
 import { statusApi } from '../api/apiClient';
 import ProgressBar from './ProgressBar';
@@ -200,9 +199,3 @@ export default function SlideGenerationProgress({ projectId, taskId, onComplete 
     </div>
   );
 }
-
-SlideGenerationProgress.propTypes = {
-  projectId: PropTypes.string.isRequired,
-  taskId: PropTypes.string.isRequired,
-  onComplete: PropTypes.func,
-};

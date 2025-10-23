@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import useProjectStore from '../store/projectStore';
 import ErrorBanner from '../components/ErrorBanner';
+import SlideVisualization from '../components/SlideVisualization';
 import './SlidesPage.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api-hak-3.ruka.me';
@@ -157,10 +158,11 @@ export default function SlidesPage() {
             {/* New format: HTML slides */}
             {slide.html ? (
               <div className="slide-preview-container">
-                <div 
+                <div
                   className="slide-html-preview"
                   dangerouslySetInnerHTML={{ __html: slide.html }}
                 />
+                <SlideVisualization visualization={slide.visualization} />
                 <div className="slide-meta">
                   <span className="slide-status">{slide.status || 'generated'}</span>
                   {slide.attachment_type && slide.attachment_type !== 'none' && (
