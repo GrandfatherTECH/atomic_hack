@@ -6,6 +6,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
+import base64
 
 from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
@@ -371,26 +372,44 @@ def generate_slide_html(
             logger.debug(f"Invalid HTML response (first 300 chars): {filled_html[:300]}")
             return template_html
 
-        layout_type = str(slide_data.get("layout", "")).lower()
-
-        final_html = filled_html
-
-        if layout_type == "chart":
-            chart_markup = build_chart_markup(generated_content)
-            if chart_markup:
-                final_html = inject_visual_component(final_html, chart_markup)
-        elif layout_type == "diagram":
-            diagram_markup = build_diagram_markup(generated_content)
-            if diagram_markup:
-                final_html = inject_visual_component(final_html, diagram_markup)
-
-        logger.info("Successfully generated HTML slide")
-        return final_html
+        # AI will put "Добавьте диаграмму" in the visual slot
+        return filled_html
     
     except Exception as e:
         logger.error(f"Error generating slide HTML: {str(e)}")
         # Возвращаем шаблон без изменений как fallback
         return template_html
+
+
+def inject_chart_into_html(html: str, chart_path: Path) -> str:
+    """Inject chart image into HTML after generation"""
+    if not chart_path.exists():
+        return html
+        
+    try:
+        # Look for the Russian placeholder text
+        placeholder = "Добавьте диаграмму"
+        if placeholder not in html:
+            return html
+            
+        # Read chart image
+        with open(chart_path, "rb") as f:
+            chart_data = base64.b64encode(f.read()).decode()
+            
+        # Create image HTML
+        chart_html = f"""
+        <div class="slide-visual" data-visual-slot="chart">
+            <img src="data:image/png;base64,{chart_data}" 
+                 alt="Chart" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+        </div>
+        """
+        
+        # Replace placeholder with chart
+        return html.replace(placeholder, chart_html)
+        
+    except Exception as e:
+        logger.error(f"Failed to inject chart: {str(e)}")
+        return html
 
 
 def generate_slide_content(
@@ -659,19 +678,10 @@ def generate_presentation_slides(project_id: str):
                 model
             )
 
-            # If this is a chart slide, inject the chart image
+            # Inject chart if needed
             if slide_data.get("attachment_type") == "chart":
-                slide_dir = Config.PROJECTS_DIR / project_id / "slides" / slide_id
                 chart_path = slide_dir / "chart.png"
-                
-                if chart_path.exists():
-                    chart_html = f"""
-                    <div class="slide-visual" data-visual-slot="chart">
-                        <img src="data:image/png;base64,{base64.b64encode(chart_path.read_bytes()).decode()}" 
-                             alt="Chart" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                    </div>
-                    """
-                    final_html = inject_visual_component(final_html, chart_html)
+                final_html = inject_chart_into_html(final_html, chart_path)
             
             # Сохраняем слайд
             slide_file = slide_dir / "slide.json"
