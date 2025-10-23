@@ -10,10 +10,20 @@ logger = setup_logger(__name__)
 def generate_chart_for_slide(chart_dataset: Dict[str, Any], output_path: Path) -> Optional[str]:
     """Generate a chart from dataset and save it to the specified path"""
     try:
-        if not isinstance(chart_dataset, dict) or len(chart_dataset) != 2:
-            logger.error("Invalid chart dataset format")
+        # Add more robust error checking
+        if not chart_dataset:
+            logger.error("Empty chart dataset")
             return None
             
+        if not isinstance(chart_dataset, dict):
+            logger.error(f"Invalid chart dataset type: {type(chart_dataset)}")
+            return None
+            
+        # Convert string values to numbers if needed
+        for key, values in chart_dataset.items():
+            if isinstance(values, list) and all(isinstance(v, (int, float, str)) for v in values):
+                chart_dataset[key] = [float(v) if isinstance(v, (int, str)) else v for v in values]
+        
         # Get the column names (should be exactly 2)
         columns = list(chart_dataset.keys())
         if len(columns) != 2:

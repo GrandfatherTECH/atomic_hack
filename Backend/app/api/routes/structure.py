@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Dict, Any
 
 from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel
@@ -17,6 +17,8 @@ from app.core.ai_models import (
 )
 
 router = APIRouter(tags=["Structure"])
+
+export_json_structure: Dict[str, Any] = {}
 
 
 class StructureGenerationRequest(BaseModel):
@@ -280,9 +282,9 @@ async def generate_presentation_structure(
       "template": 3,
       "attachment_type": "chart",
       "chart_dataset": {
-            'month': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-            'sales': [120, 150, 180, 160, 200, 240],
-        }
+        "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+        "sales": [120, 150, 180, 160, 200, 240]
+      }
     }},
     {{
       "id": "slide-4",
@@ -339,7 +341,7 @@ async def generate_presentation_structure(
 
 Важная заметка: chart_dataset будет использован в билиотеке для питона Seaborn, так что создавай соответствующие датасеты.
 Датасеты и сами чарты в принципе должны быть ТОЛЬКО на слайдах, помеченных "attachment_type": "chart". Необходимо создать ХОТЯ БЫ ОДИН такой слайд.
-ВНИМАНИЕ! Первая строка датасета всегда заголовочная, то есть содержит строки. Следющая содержит значения, и всегда имеет числа. ЭТО КРИТИЧЕСКИ ВАЖНО ДЛЯ РАБОТЫ ПРОГРАММЫ!!!
+ВНИМАНИЕ! Первая строка датасета всегда заголовочная, то есть содержит строки. Следующая содержит значения, и всегда имеет числа. ЭТО КРИТИЧЕСКИ ВАЖНО ДЛЯ РАБОТЫ ПРОГРАММЫ!!!
 """
         
         # Step 3: Call viberouter for structure generation
@@ -410,7 +412,9 @@ async def generate_presentation_structure(
             "prompt": user_input,
         }
         
-        export_json_structure = structure_data
+        # Update the global variable correctly
+        global export_json_structure
+        export_json_structure = structure_data.copy()
 
         # Step 4: Save result to /data/projects/{id}/slides/drafts.json
         project_slides_dir = Path("data") / "projects" / project_id / "slides"
