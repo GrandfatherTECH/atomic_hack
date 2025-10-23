@@ -8,6 +8,72 @@ from app.core.logger import setup_logger
 
 logger = setup_logger(__name__)
 
+FONT_SIZE_PATTERN = re.compile(r"(font-size\s*:\s*)(\d+(?:\.\d+)?)px", re.IGNORECASE)
+LINE_HEIGHT_PATTERN = re.compile(r"(line-height\s*:\s*)(\d+(?:\.\d+)?)px", re.IGNORECASE)
+
+
+def _format_px(value: float) -> str:
+    """Return CSS px value trimmed of redundant decimals."""
+
+    rounded = round(value)
+    if abs(value - rounded) < 0.01:
+        return f"{rounded}px"
+    return f"{value:.2f}px"
+
+
+def enhance_typography_for_pdf(html: str, min_font_px: float = 26.0, max_scale: float = 1.55) -> str:
+    """Boost font sizes in slide HTML to keep text readable in PDF export.
+
+    Many slide templates were authored for large 1920x1080 canvases with
+    relatively small base font sizes (16-18px). When rendered to PDF those
+    values become hard to read because the PDF viewer typically scales the
+    page down to standard A4/Letter sizes. To compensate we analyse all
+    explicit ``font-size`` declarations and scale them up so the smallest
+    value reaches ``min_font_px`` while capping the overall multiplier via
+    ``max_scale``.
+
+    Args:
+        html: Slide HTML snippet.
+        min_font_px: Desired minimum font size in pixels after scaling.
+        max_scale: Upper bound multiplier applied to any font size.
+
+    Returns:
+        Updated HTML string with enlarged ``font-size`` and ``line-height``
+        declarations. If no sizes are detected the original HTML is
+        returned.
+    """
+
+    font_sizes = [float(match.group(2)) for match in FONT_SIZE_PATTERN.finditer(html)]
+    if not font_sizes:
+        return html
+
+    positive_sizes = [size for size in font_sizes if size > 0]
+    if not positive_sizes:
+        return html
+    smallest = min(positive_sizes)
+
+    scale = 1.0
+    if smallest < min_font_px:
+        scale = min(max_scale, max(min_font_px / smallest, 1.0))
+
+    if scale <= 1.01:
+        # Scaling would be imperceptible – keep original HTML
+        return html
+
+    def _scale_value(match, clamp: float | None = None) -> str:
+        prefix, value = match.group(1), float(match.group(2))
+        new_value = value * scale
+        if clamp is not None:
+            new_value = min(new_value, clamp)
+        return f"{prefix}{_format_px(new_value)}"
+
+    # Cap oversized headings to avoid extreme growth
+    heading_cap = max(positive_sizes) * max_scale
+
+    html = FONT_SIZE_PATTERN.sub(lambda m: _scale_value(m, heading_cap), html)
+    html = LINE_HEIGHT_PATTERN.sub(lambda m: _scale_value(m, heading_cap), html)
+    return html
+
 
 def detect_slide_dimensions(slides_data: list) -> tuple[int, int]:
     """Infer slide dimensions from HTML content, falling back to 1280x720."""
@@ -149,17 +215,30 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 </html>"""
     
     slides_html = []
+    style_pattern = re.compile(r"<style[^>]*>.*?</style>", re.IGNORECASE | re.DOTALL)
+
     for slide_data in slides_data:
         html_content = slide_data.get("html", "")
         if not html_content:
             continue
 
         html_content = html_content.strip()
-        body_match = re.search(r"<body[^>]*>(.*?)</body>", html_content, re.IGNORECASE | re.DOTALL)
-        if body_match:
-            html_content = body_match.group(1).strip()
 
-        slides_html.append(f'<div class="slide">{html_content}</div>')
+        # Extract style declarations so typography and layout rules are kept
+        styles = style_pattern.findall(html_content)
+        html_without_styles = style_pattern.sub("", html_content)
+
+        body_match = re.search(r"<body[^>]*>(.*?)</body>", html_without_styles, re.IGNORECASE | re.DOTALL)
+        if body_match:
+            body_content = body_match.group(1).strip()
+        else:
+            # Use entire snippet when <body> tag is absent
+            body_content = html_without_styles.strip()
+
+        combined_html = "\n".join(styles + [body_content]) if styles else body_content
+        combined_html = enhance_typography_for_pdf(combined_html)
+
+        slides_html.append(f'<div class="slide">{combined_html}</div>')
 
     if not slides_html:
         raise ValueError("No slide HTML content available for export")
