@@ -162,12 +162,14 @@ export default function SlideGenerationProgress({ projectId, taskId, onComplete 
             Generated Slides ({generatedSlides.length})
           </h3>
           <div className="slides-grid">
-            {generatedSlides.map((slide, index) => (
-              <div key={slide.slide_id} className="slide-preview-card">
-                <div className="slide-number">Slide {index + 1}</div>
+            {generatedSlides.map((slide) => (
+              <div
+                key={slide.slide_id || `${slide.title}-${slide.order}`}
+                className="slide-preview-card"
+              >
                 <div className="slide-preview-content">
                   {slide.html ? (
-                    <div 
+                    <div
                       className="slide-html-preview"
                       dangerouslySetInnerHTML={{ __html: slide.html }}
                     />

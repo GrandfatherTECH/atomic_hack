@@ -3,8 +3,9 @@
 import json
 import re
 from datetime import datetime
+from html import escape
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Iterable, Optional
 
 from app.core.logger import setup_logger
 from app.services.viberouter import call_viberouter_with_fallback
@@ -42,39 +43,8 @@ def update_generation_status(task_id: str, status: str, progress: float, message
 
 CODE_BLOCK_PATTERN = re.compile(r"```(?:html)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
 
-SLIDE_NUMBER_STYLE = """
-<style>
-.ai-slide-footer {
-    position: fixed;
-    right: 56px;
-    bottom: 48px;
-    padding: 10px 22px;
-    border-radius: 999px;
-    font-family: 'Montserrat', 'Arial', sans-serif;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: #f8fafc;
-    background: rgba(15, 23, 42, 0.6);
-    backdrop-filter: blur(6px);
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
-}
-
-.ai-slide-footer span {
-    display: inline-block;
-    min-width: 48px;
-    text-align: center;
-}
-</style>
-"""
-
-FOOTER_STYLE_PATTERN = re.compile(
-    r"<style\b[^>]*>.*?\.ai-slide-footer\s*\{.*?</style>",
-    re.IGNORECASE | re.DOTALL,
-)
-
-FOOTER_BLOCK_PATTERN = re.compile(
-    r"<div\b[^>]*class\s*=\s*['\"]?[^>'\"]*ai-slide-footer[^>'\"]*['\"]?[^>]*>.*?</div>",
+VISUAL_SLOT_PATTERN = re.compile(
+    r"(<div\b[^>]*data-visual-slot[^>]*>)(.*?)(</div>)",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -92,35 +62,216 @@ def extract_html_from_response(response: str) -> str:
     return response.strip()
 
 
-def inject_slide_number(html: str, slide_number: int) -> str:
-    """Append a styled footer with slide number, deduplicating prior inserts."""
+def _coerce_float(value: Any) -> Optional[float]:
+    """Convert incoming value to float if possible."""
 
-    if not html:
+    if isinstance(value, (int, float)):
+        return float(value)
+
+    if isinstance(value, str):
+        cleaned = value.strip().replace(" ", "").replace(",", ".")
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+
+    return None
+
+
+def _format_value(value: Optional[float], unit: Optional[str]) -> str:
+    """Format numeric value with optional unit for display."""
+
+    if value is None:
+        return ""
+
+    if abs(value - round(value)) < 1e-6:
+        value_str = f"{int(round(value))}"
+    else:
+        value_str = f"{value:.1f}".rstrip("0").rstrip(".")
+
+    if unit:
+        return f"{value_str} {escape(str(unit))}"
+    return value_str
+
+
+def inject_visual_component(html: str, visual_markup: str) -> str:
+    """Inject generated visual markup into the slide template."""
+
+    if not html or not visual_markup:
         return html
 
-    # Remove any legacy footers so JSON doesn't accumulate duplicates
-    html = FOOTER_STYLE_PATTERN.sub("", html)
-    html = FOOTER_BLOCK_PATTERN.sub("", html)
+    match = VISUAL_SLOT_PATTERN.search(html)
+    if match:
+        start, end = match.span(2)
+        return html[:start] + visual_markup + html[end:]
 
-    if "</head>" in html:
-        html = html.replace("</head>", f"{SLIDE_NUMBER_STYLE}</head>", 1)
+    if "</body>" in html:
+        return html.replace("</body>", f"{visual_markup}</body>", 1)
+
+    if "</html>" in html:
+        return html.replace("</html>", f"{visual_markup}</html>", 1)
+
+    return html + visual_markup
+
+
+def build_chart_markup(generated_content: Dict[str, Any]) -> Optional[str]:
+    """Create a simple bar chart representation from generated JSON content."""
+
+    if not isinstance(generated_content, dict):
+        return None
+
+    chart_payload: Dict[str, Any]
+    if "chart" in generated_content and isinstance(generated_content["chart"], dict):
+        chart_payload = generated_content["chart"]
     else:
-        html = SLIDE_NUMBER_STYLE + html
+        chart_payload = generated_content
 
-    footer_markup = (
-        "<div class=\"ai-slide-footer\">"
-        f"<span>{slide_number}</span>"
+    data_points = chart_payload.get("data")
+    if not isinstance(data_points, Iterable) or isinstance(data_points, (str, bytes)):
+        return None
+
+    processed_points = []
+    for entry in data_points:
+        if not isinstance(entry, dict):
+            continue
+
+        value = _coerce_float(entry.get("value"))
+        if value is None:
+            continue
+
+        processed_points.append(
+            {
+                "label": escape(str(entry.get("label", ""))),
+                "comment": escape(str(entry.get("comment", ""))) if entry.get("comment") else "",
+                "value": value,
+            }
+        )
+
+    if not processed_points:
+        return None
+
+    max_value = max(point["value"] for point in processed_points)
+    if max_value <= 0:
+        return None
+
+    unit = chart_payload.get("unit")
+    chart_title = escape(str(chart_payload.get("title", "Диаграмма")))
+
+    bars_html = []
+    for point in processed_points:
+        width_pct = min(100.0, (point["value"] / max_value) * 100)
+        value_str = _format_value(point["value"], unit)
+        comment_block = (
+            f"<p class=\"chart-bar-comment\">{point['comment']}</p>" if point["comment"] else ""
+        )
+        bars_html.append(
+            """
+            <div class=\"chart-bar\">
+              <div class=\"chart-bar-header\">
+                <span class=\"chart-bar-label\">{label}</span>
+                <span class=\"chart-bar-value\">{value}</span>
+              </div>
+              <div class=\"chart-bar-track\">
+                <div class=\"chart-bar-fill\" style=\"width:{width:.1f}%\"></div>
+              </div>
+              {comment}
+            </div>
+            """.format(
+                label=point["label"],
+                value=value_str,
+                width=width_pct,
+                comment=comment_block,
+            )
+        )
+
+    styles = """
+    <style>
+    .auto-chart {display:flex;flex-direction:column;gap:24px;color:#0f172a;}
+    .auto-chart .chart-title-block {display:flex;align-items:flex-end;gap:16px;justify-content:space-between;}
+    .auto-chart .chart-title {font-size:32px;line-height:1.2;font-weight:700;margin:0;}
+    .auto-chart .chart-bars {display:flex;flex-direction:column;gap:18px;}
+    .auto-chart .chart-bar {padding:20px 24px;border-radius:18px;background:rgba(15,91,174,0.06);border:1px solid rgba(15,91,174,0.18);}
+    .auto-chart .chart-bar-header {display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px;gap:16px;}
+    .auto-chart .chart-bar-label {font-size:22px;font-weight:600;flex:1;}
+    .auto-chart .chart-bar-value {font-size:22px;font-weight:600;color:#0f5bae;}
+    .auto-chart .chart-bar-track {position:relative;height:14px;border-radius:999px;background:rgba(15,23,42,0.08);overflow:hidden;}
+    .auto-chart .chart-bar-fill {position:absolute;top:0;left:0;bottom:0;background:linear-gradient(90deg,#0f5bae,#4f46e5);border-radius:999px;}
+    .auto-chart .chart-bar-comment {margin:12px 0 0 0;font-size:18px;line-height:1.4;color:rgba(15,23,42,0.7);}
+    .auto-chart .chart-unit {font-size:18px;color:rgba(15,23,42,0.6);font-weight:500;}
+    </style>
+    """
+
+    header_unit = (
+        f"<span class=\"chart-unit\">{escape(str(unit))}</span>" if unit else ""
+    )
+
+    return (
+        f"<div class=\"auto-chart\" data-generated=\"true\">{styles}"
+        f"<div class=\"chart-title-block\"><h2 class=\"chart-title\">{chart_title}</h2>{header_unit}</div>"
+        f"<div class=\"chart-bars\">{''.join(bars_html)}</div>"
         "</div>"
     )
 
-    if "</body>" in html:
-        html = html.replace("</body>", f"{footer_markup}</body>", 1)
-    elif "</html>" in html:
-        html = html.replace("</html>", f"{footer_markup}</html>", 1)
-    else:
-        html += footer_markup
 
-    return html
+def build_diagram_markup(generated_content: Dict[str, Any]) -> Optional[str]:
+    """Create a simple step diagram from generated JSON content."""
+
+    if not isinstance(generated_content, dict):
+        return None
+
+    diagram_payload: Dict[str, Any]
+    if "diagram" in generated_content and isinstance(generated_content["diagram"], dict):
+        diagram_payload = generated_content["diagram"]
+    else:
+        diagram_payload = generated_content
+
+    nodes = diagram_payload.get("nodes")
+    if not isinstance(nodes, Iterable) or isinstance(nodes, (str, bytes)):
+        return None
+
+    processed_nodes = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        label = str(node.get("label") or node.get("title") or "").strip()
+        if not label:
+            continue
+        processed_nodes.append(escape(label))
+
+    if not processed_nodes:
+        return None
+
+    diagram_title = escape(str(diagram_payload.get("title", "Схема процесса")))
+
+    steps_html = []
+    for idx, label in enumerate(processed_nodes, start=1):
+        steps_html.append(
+            """
+            <div class=\"diagram-step\" data-index=\"{idx}\">
+              <div class=\"diagram-step-label\">{label}</div>
+            </div>
+            """.format(idx=idx, label=label)
+        )
+
+    styles = """
+    <style>
+    .auto-diagram {display:flex;flex-direction:column;gap:24px;color:#0f172a;}
+    .auto-diagram .diagram-title {margin:0;font-size:32px;line-height:1.2;font-weight:700;}
+    .auto-diagram .diagram-steps {display:flex;flex-direction:column;gap:28px;position:relative;}
+    .auto-diagram .diagram-step {position:relative;padding-left:64px;min-height:72px;}
+    .auto-diagram .diagram-step::before {content:attr(data-index);position:absolute;left:0;top:0;width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#0f5bae,#38bdf8);display:flex;align-items:center;justify-content:center;font-weight:700;color:#f8fafc;font-size:22px;}
+    .auto-diagram .diagram-step::after {content:'';position:absolute;left:23px;top:52px;width:2px;height:calc(100% - 52px);background:rgba(15,91,174,0.35);}
+    .auto-diagram .diagram-step:last-child::after {display:none;}
+    .auto-diagram .diagram-step-label {font-size:22px;line-height:1.5;font-weight:600;}
+    </style>
+    """
+
+    return (
+        f"<div class=\"auto-diagram\" data-generated=\"true\">{styles}"
+        f"<h2 class=\"diagram-title\">{diagram_title}</h2>"
+        f"<div class=\"diagram-steps\">{''.join(steps_html)}</div>"
+        "</div>"
+    )
 
 
 def load_template(template_id: int) -> str:
@@ -217,8 +368,21 @@ def generate_slide_html(
             logger.debug(f"Invalid HTML response (first 300 chars): {filled_html[:300]}")
             return template_html
 
+        layout_type = str(slide_data.get("layout", "")).lower()
+
+        final_html = filled_html
+
+        if layout_type == "chart":
+            chart_markup = build_chart_markup(generated_content)
+            if chart_markup:
+                final_html = inject_visual_component(final_html, chart_markup)
+        elif layout_type == "diagram":
+            diagram_markup = build_diagram_markup(generated_content)
+            if diagram_markup:
+                final_html = inject_visual_component(final_html, diagram_markup)
+
         logger.info("Successfully generated HTML slide")
-        return filled_html
+        return final_html
     
     except Exception as e:
         logger.error(f"Error generating slide HTML: {str(e)}")
@@ -484,8 +648,6 @@ def generate_presentation_slides(project_id: str):
                 generated_content,
                 model
             )
-
-            final_html = inject_slide_number(final_html, idx + 1)
 
             # Сохраняем слайд
             slide_file = slide_dir / "slide.json"

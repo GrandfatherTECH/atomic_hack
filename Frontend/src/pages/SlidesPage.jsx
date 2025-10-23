@@ -147,11 +147,14 @@ export default function SlidesPage() {
 
       <div className="slides-grid">
         {slidesArray.map((slide, index) => (
-          <div key={slide.slide_id} className="slide-section">
+          <div key={slide.slide_id || slide.order || index} className="slide-section">
             <div className="slide-section-header">
               <h3 className="slide-section-title">
-                Slide {slide.order || index + 1}: {slide.title || 'Untitled'}
+                {slide.title || 'Untitled slide'}
               </h3>
+              {slide.section && (
+                <p className="slide-section-subtitle">{slide.section}</p>
+              )}
             </div>
 
             {/* New format: HTML slides */}

@@ -204,9 +204,11 @@ export default function MainPage() {
           <div className="slides-preview">
             {structure.slides.map((slide, index) => (
               <div key={slide.id || index} className="slide-preview-card">
-                <div className="slide-number">{index + 1}</div>
                 <div className="slide-preview-content">
                   <h3>{slide.title}</h3>
+                  {slide.section && (
+                    <p className="slide-preview-section">{slide.section}</p>
+                  )}
                   {slide.content && Array.isArray(slide.content) && (
                     <ul>
                       {slide.content.slice(0, 3).map((item, i) => (

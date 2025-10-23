@@ -102,14 +102,6 @@
   box-shadow: var(--shadow-lg);
 }
 
-.slide-number {
-  background: var(--color-primary);
-  color: white;
-  padding: var(--spacing-xs) var(--spacing-md);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
 .slide-preview-content {
   position: relative;
   width: 100%;
