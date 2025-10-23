@@ -121,11 +121,18 @@ async def generate_presentation_structure(
     logger = setup_logger(__name__)
     
     try:
-        # Validate model - simplified to prevent blocking
-        model = request.model
-        if not model:
+        # Validate model more strictly
+        model = request.model or DEFAULT_MODEL
+        model_config = get_model_by_id(model)
+        if not model_config:
+            logger.error(f"Invalid model selected: {model}")
             model = DEFAULT_MODEL
-            logger.info(f"No model specified, using default: {model}")
+            model_config = get_model_by_id(model)
+            if not model_config:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"No valid model found. Available models: {[m['id'] for m in AVAILABLE_MODELS]}"
+                )
         
         # Step 1: Get summary from OpenSearch (top 10 chunks)
         search_body = {
@@ -383,41 +390,31 @@ async def generate_presentation_structure(
             structure_json_str = structure_json_str[:-3]
         structure_json_str = structure_json_str.strip()
         
-        # Parse the JSON response - more tolerant handling
+        # Parse the JSON response
         try:
             structure_data = json.loads(structure_json_str)
-            if not isinstance(structure_data, dict):
-                raise ValueError("Response is not a dictionary")
-        except (json.JSONDecodeError, ValueError) as je:
-            logger.error(f"Invalid JSON response: {str(je)}")
-            # Return a basic valid structure instead of failing
-            structure_data = {
-                "title": "Presentation",
-                "metadata": {
-                    "theme": theme_desc,
-                    "style": style_desc,
-                    "model": model,
-                    "total_slides": 1
-                },
-                "slides": [{
-                    "id": "slide-1",
-                    "title": "Introduction",
-                    "layout": "title_bullets",
-                    "content": ["Content will be generated"],
-                    "template": 1,
-                    "attachment_type": "none"
-                }]
-            }
+        except json.JSONDecodeError as je:
+            raise HTTPException(
+                status_code=500, 
+                detail=f"Invalid JSON response from LLM: {str(je)}"
+            )
         
-        # Add metadata - simplified
+        # Validate structure format
+        if "slides" not in structure_data:
+            raise HTTPException(
+                status_code=500, 
+                detail="Invalid structure format: missing 'slides' key"
+            )
+        
+        # Add metadata
         structure_data["metadata"] = {
             "theme": theme_desc,
             "style": style_desc,
             "model": model,
-            "prompt": user_input
+            "prompt": user_input,
         }
         
-        # Ensure project directory exists and save
+        # Save structure first before returning
         project_slides_dir = Path("data") / "projects" / project_id / "slides"
         project_slides_dir.mkdir(parents=True, exist_ok=True)
         
@@ -427,9 +424,7 @@ async def generate_presentation_structure(
             
         return structure_data
         
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error in structure generation: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=500, detail=f"Error generating presentation structure: {str(e)}")
