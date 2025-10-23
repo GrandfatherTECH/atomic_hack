@@ -1,51 +1,28 @@
 import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
-from pathlib import Path
-from typing import Dict, Any, Optional
-from ..core.logger import setup_logger
+import os
+from ..api.routes.structure import export_json_structure
+from ..core.config import Config
 
-logger = setup_logger(__name__)
 
-def generate_chart_for_slide(chart_dataset: Dict[str, Any], output_path: Path) -> Optional[str]:
-    """Generate a chart from dataset and save it to the specified path"""
-    try:
-        if not isinstance(chart_dataset, dict) or len(chart_dataset) != 2:
-            logger.error("Invalid chart dataset format")
-            return None
-            
-        # Get the column names (should be exactly 2)
-        columns = list(chart_dataset.keys())
-        if len(columns) != 2:
-            logger.error(f"Expected 2 columns, got {len(columns)}")
-            return None
-            
-        # Create DataFrame
-        df = pd.DataFrame(chart_dataset)
-        
-        # Create figure with specific size for slides
-        plt.figure(figsize=(12, 8))
-        
-        # Create chart using seaborn
-        sns.barplot(data=df, x=columns[0], y=columns[1])
-        
-        # Customize appearance
-        plt.title(f"{columns[1]} by {columns[0]}")
-        plt.xticks(rotation=45)
-        plt.tight_layout()
-        
-        # Ensure output directory exists
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        # Save chart
-        plt.savefig(output_path, dpi=300, bbox_inches='tight')
-        plt.close()
-        
-        # Return HTML for embedding
-        return f'<img src="{output_path.name}" alt="Data visualization" style="width:100%; height:auto;">'
+def generate_plots():
+
+    datasets = []
+
+    #looking for chart datasets
+    for slides in export_json_structure:
+        if 'chart_dataset' in slides:
+            datasets.append(slides['chart_dataset'])
+
+    #converting the datasets into pandas
+    dfs = []
+    for i in datasets:
+        dfs.append(pd.DataFrame(i))
+
+    for i in range(len(dfs)):
+        plt.figure(figsize=(8, 6))
+        sns.displot(data=dfs[i], x=dfs[i][0], y=dfs[i][1])
+        plt.savefig(f"../static/plots")
+
     
-    except Exception as e:
-        logger.error(f"Error generating chart: {str(e)}")
-        return None
-
-
