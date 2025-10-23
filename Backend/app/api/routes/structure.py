@@ -278,7 +278,11 @@ async def generate_presentation_structure(
         "Деплой и мониторинг приложения"
       ],
       "template": 3,
-      "attachment_type": "chart"
+      "attachment_type": "chart",
+      "chart_dataset": {
+            'month': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+            'sales': [120, 150, 180, 160, 200, 240],
+        }
     }},
     {{
       "id": "slide-4",
@@ -331,7 +335,12 @@ async def generate_presentation_structure(
 КОНТЕНТ ДЛЯ АНАЛИЗА:
 {summary[:3000]}
 
-Верни ТОЛЬКО JSON структуру презентации по формату из system prompt. Не добавляй никакого текста до или после JSON."""
+Верни ТОЛЬКО JSON структуру презентации по формату из system prompt. Не добавляй никакого текста до или после JSON.
+
+Важная заметка: chart_dataset будет использован в билиотеке для питона Seaborn, так что создавай соответствующие датасеты.
+Датасеты и сами чарты в принципе должны быть ТОЛЬКО на слайдах, помеченных "attachment_type": "chart". Необходимо создать ХОТЯ БЫ ОДИН такой слайд.
+ВНИМАНИЕ! Первая строка датасета всегда заголовочная, то есть содержит строки. Следющая содержит значения, и всегда имеет числа. ЭТО КРИТИЧЕСКИ ВАЖНО ДЛЯ РАБОТЫ ПРОГРАММЫ!!!
+"""
         
         # Step 3: Call viberouter for structure generation
         logger.info(f"Calling viberouter with model: {model}")
@@ -401,6 +410,8 @@ async def generate_presentation_structure(
             "prompt": user_input,
         }
         
+        export_json_structure = structure_data
+
         # Step 4: Save result to /data/projects/{id}/slides/drafts.json
         project_slides_dir = Path("data") / "projects" / project_id / "slides"
         project_slides_dir.mkdir(parents=True, exist_ok=True)
