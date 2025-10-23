@@ -68,6 +68,16 @@ SLIDE_NUMBER_STYLE = """
 </style>
 """
 
+FOOTER_STYLE_PATTERN = re.compile(
+    r"<style\b[^>]*>.*?\.ai-slide-footer\s*\{.*?</style>",
+    re.IGNORECASE | re.DOTALL,
+)
+
+FOOTER_BLOCK_PATTERN = re.compile(
+    r"<div\b[^>]*class\s*=\s*['\"]?[^>'\"]*ai-slide-footer[^>'\"]*['\"]?[^>]*>.*?</div>",
+    re.IGNORECASE | re.DOTALL,
+)
+
 
 def extract_html_from_response(response: str) -> str:
     """Return cleaned HTML from LLM response, removing code blocks if present."""
@@ -83,29 +93,32 @@ def extract_html_from_response(response: str) -> str:
 
 
 def inject_slide_number(html: str, slide_number: int) -> str:
-    """Append a styled footer with slide number if it is missing."""
+    """Append a styled footer with slide number, deduplicating prior inserts."""
 
     if not html:
         return html
 
-    if "ai-slide-footer" not in html.lower():
-        if "</head>" in html:
-            html = html.replace("</head>", f"{SLIDE_NUMBER_STYLE}</head>", 1)
-        else:
-            html = SLIDE_NUMBER_STYLE + html
+    # Remove any legacy footers so JSON doesn't accumulate duplicates
+    html = FOOTER_STYLE_PATTERN.sub("", html)
+    html = FOOTER_BLOCK_PATTERN.sub("", html)
 
-        footer_markup = (
-            "<div class=\"ai-slide-footer\">"
-            f"<span>{slide_number}</span>"
-            "</div>"
-        )
+    if "</head>" in html:
+        html = html.replace("</head>", f"{SLIDE_NUMBER_STYLE}</head>", 1)
+    else:
+        html = SLIDE_NUMBER_STYLE + html
 
-        if "</body>" in html:
-            html = html.replace("</body>", f"{footer_markup}</body>", 1)
-        elif "</html>" in html:
-            html = html.replace("</html>", f"{footer_markup}</html>", 1)
-        else:
-            html += footer_markup
+    footer_markup = (
+        "<div class=\"ai-slide-footer\">"
+        f"<span>{slide_number}</span>"
+        "</div>"
+    )
+
+    if "</body>" in html:
+        html = html.replace("</body>", f"{footer_markup}</body>", 1)
+    elif "</html>" in html:
+        html = html.replace("</html>", f"{footer_markup}</html>", 1)
+    else:
+        html += footer_markup
 
     return html
 
@@ -151,18 +164,18 @@ def generate_slide_html(
     attachment = slide_data.get("attachment_type", "none")
     slide_title = generated_content.get("title") or slide_data.get("title", "")
 
-    system_prompt = """Ты — арт-директор по презентациям. Тебе передан готовый HTML-шаблон с позиционированием и стилями. Заполни его аккуратным текстом из структуры проекта.
+    system_prompt = """Ты — арт-директор по презентациям. Тебе передан готовый HTML-шаблон с позиционированием и стилями. Заполни его насыщенным текстом из структуры проекта.
 
 КРИТИЧЕСКИ ВАЖНО:
 1. Верни ТОЛЬКО HTML код в блоке ```html
 2. Сохрани все существующие теги, атрибуты, CSS классы и inline-стили
 3. Не меняй размеры и позиционирование элементов, не добавляй новые абсолютные блоки
-4. Замени плейсхолдеры на содержательные тексты, используйте язык исходных данных
+4. Замени плейсхолдеры на содержательные тексты, используй язык исходных данных
 5. Списки <li> дублируй по количеству пунктов, не добавляй пустые элементы
 
 Дополнительно:
-- Пиши короткие, емкие предложения (до 14 слов) в деловом стиле
-- Текст должен полностью помещаться в текущие блоки без визуального переполнения
+- Формируй блоки с 2-3 предложениями по 18-30 слов, добавляй факты, цифры и выводы
+- Используй переносы строк <br/> внутри блоков, если текст не помещается, но избегай визуального переполнения
 - Избегай повторов и общих фраз, добавляй конкретные факты из данных
 - Если требуется вложить изображение или диаграмму, добавь placeholder div с data-type
 """
@@ -185,7 +198,7 @@ def generate_slide_html(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             temp=0.2,
-            max_tokens=6000,
+            max_tokens=7500,
             use_fallback=True
         )
 
@@ -257,9 +270,9 @@ def generate_slide_content(
         system_prompt += """{
   "title": "Заголовок слайда",
   "bullets": [
-    "Первый ключевой пункт (краткий, до 100 символов)",
-    "Второй важный момент",
-    "Третий аспект темы"
+    "Развернутый тезис с ключевой мыслью и уточняющим фактом (до 220 символов)",
+    "Второй тезис с дополнительными деталями и цифрами",
+    "Третий тезис с конкретным выводом"
   ]
 }
 ```"""
@@ -268,11 +281,19 @@ def generate_slide_content(
   "title": "Заголовок слайда",
   "left_column": {
     "header": "Заголовок левой колонки",
-    "items": ["Пункт 1", "Пункт 2", "Пункт 3"]
+    "items": [
+      "Детальный тезис с фактами и пояснениями",
+      "Еще один насыщенный пункт с выводами",
+      "Итоговый тезис с конкретикой"
+    ]
   },
   "right_column": {
     "header": "Заголовок правой колонки",
-    "items": ["Пункт 1", "Пункт 2", "Пункт 3"]
+    "items": [
+      "Детальный тезис с фактами и пояснениями",
+      "Еще один насыщенный пункт с выводами",
+      "Итоговый тезис с конкретикой"
+    ]
   }
 }
 ```"""
@@ -281,9 +302,9 @@ def generate_slide_content(
   "title": "Заголовок диаграммы",
   "diagram_type": "flowchart",
   "nodes": [
-    {"id": "1", "label": "Начало процесса"},
-    {"id": "2", "label": "Второй этап"},
-    {"id": "3", "label": "Результат"}
+    {"id": "1", "label": "Начало процесса: подробное описание шага"},
+    {"id": "2", "label": "Второй этап с ключевыми действиями"},
+    {"id": "3", "label": "Результат с измеримым эффектом"}
   ],
   "connections": [
     {"from": "1", "to": "2"},
@@ -296,9 +317,9 @@ def generate_slide_content(
   "title": "Заголовок графика",
   "chart_type": "bar",
   "data": [
-    {"label": "Категория 1", "value": 45},
-    {"label": "Категория 2", "value": 30},
-    {"label": "Категория 3", "value": 25}
+    {"label": "Категория 1", "value": 45, "comment": "Пояснение с фактором роста"},
+    {"label": "Категория 2", "value": 30, "comment": "Причина изменения показателя"},
+    {"label": "Категория 3", "value": 25, "comment": "Ожидаемый результат"}
   ],
   "unit": "процентов"
 }
@@ -307,7 +328,10 @@ def generate_slide_content(
         # Дефолтный формат
         system_prompt += """{
   "title": "Заголовок слайда",
-  "content": ["Контент слайда"]
+  "content": [
+    "Развернутый абзац с ключевыми фактами",
+    "Дополнительная деталь с цифрами или примерами"
+  ]
 }
 ```"""
 
@@ -315,10 +339,10 @@ def generate_slide_content(
 
 ПРАВИЛА:
 - Извлекай информацию ТОЛЬКО из предоставленного контекста
-- Будь кратким и информативным
+- Пиши развернутыми блоками: минимум 2 предложения или 20-32 слова в каждом пункте
 - Используй профессиональный язык
 - Все тексты на том же языке, что и контекст
-- Каждый пункт делай конкретным, до 18 слов, избегай общих формулировок
+- Каждый пункт делай конкретным, добавляй цифры, факты и выводы, избегай общих формулировок
 - Сохраняй порядок идей из контента структуры
 - ВЕРНИ ТОЛЬКО JSON В КОДОВОМ БЛОКЕ, без рассуждений"""
 
@@ -337,7 +361,7 @@ def generate_slide_content(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             temp=0.3,
-            max_tokens=3000,
+            max_tokens=4500,
             use_fallback=True
         )
         
