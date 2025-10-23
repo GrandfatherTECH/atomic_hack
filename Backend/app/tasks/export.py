@@ -158,36 +158,32 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
     """Render HTML slides to PDF using Playwright"""
     logger.info(f"Rendering {len(slides_data)} slides to PDF using Playwright...")
     
-    try:
-        # Create temporary HTML file
-        slide_width, slide_height = detect_slide_dimensions(slides_data)
-        logger.info(f"Using slide dimensions {slide_width}x{slide_height} for PDF export")
+    # Create temporary HTML file
+    slide_width, slide_height = detect_slide_dimensions(slides_data)
+    logger.info(f"Using slide dimensions {slide_width}x{slide_height} for PDF export")
 
-        # Add safe image handling styles
-        extra_styles = """
-        .slide-visual {
-            position: relative;
-            max-width: 100%;
-            max-height: 70vh;
-            overflow: hidden;
-        }
-        .slide-visual img {
-            max-width: 100%;
-            height: auto;
-            object-fit: contain;
-        }
-        """
-
-        html_template = """<!DOCTYPE html>
+    html_template = """<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
     <title>Presentation</title>
     <style>
-        @page {{ size: {width}px {height}px; margin: 0; }}
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{ margin: 0; padding: 0; background: #ffffff; }}
-        {extra_styles}
+        @page {{
+            size: {width}px {height}px;
+            margin: 0;
+        }}
+
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }}
+
+        body {{
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+        }}
 
         .slides-container {{
             display: flex;
@@ -209,6 +205,21 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
         .slide:last-child {{
             page-break-after: auto;
         }}
+        
+        /* Add support for chart images */
+        .slide-visual {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .slide-visual img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
     </style>
 </head>
 <body>
@@ -218,95 +229,88 @@ def create_pdf_from_slides(slides_data: list, output_path: Path) -> Path:
 </body>
 </html>"""
     
-        slides_html = []
-        style_pattern = re.compile(r"<style[^>]*>.*?</style>", re.IGNORECASE | re.DOTALL)
+    slides_html = []
+    style_pattern = re.compile(r"<style[^>]*>.*?</style>", re.IGNORECASE | re.DOTALL)
 
-        for slide_data in slides_data:
-            try:
-                html_content = slide_data.get("html", "")
-                if not html_content:
-                    continue
+    for slide_data in slides_data:
+        html_content = slide_data.get("html", "")
+        if not html_content:
+            continue
 
-                html_content = html_content.strip()
+        html_content = html_content.strip()
 
-                # Extract style declarations so typography and layout rules are kept
-                styles = style_pattern.findall(html_content)
-                html_without_styles = style_pattern.sub("", html_content)
+        # Extract style declarations so typography and layout rules are kept
+        styles = style_pattern.findall(html_content)
+        html_without_styles = style_pattern.sub("", html_content)
 
-                body_match = re.search(r"<body[^>]*>(.*?)</body>", html_without_styles, re.IGNORECASE | re.DOTALL)
-                if body_match:
-                    body_content = body_match.group(1).strip()
-                else:
-                    # Use entire snippet when <body> tag is absent
-                    body_content = html_without_styles.strip()
+        body_match = re.search(r"<body[^>]*>(.*?)</body>", html_without_styles, re.IGNORECASE | re.DOTALL)
+        if body_match:
+            body_content = body_match.group(1).strip()
+        else:
+            # Use entire snippet when <body> tag is absent
+            body_content = html_without_styles.strip()
 
-                combined_html = "\n".join(styles + [body_content]) if styles else body_content
-                combined_html = enhance_typography_for_pdf(combined_html)
+        combined_html = "\n".join(styles + [body_content]) if styles else body_content
+        combined_html = enhance_typography_for_pdf(combined_html)
 
-                slides_html.append(f'<div class="slide">{combined_html}</div>')
-            except Exception as e:
-                logger.error(f"Error processing slide HTML: {str(e)}")
-                continue
+        slides_html.append(f'<div class="slide">{combined_html}</div>')
 
-        if not slides_html:
-            raise ValueError("No slide HTML content available for export")
+    if not slides_html:
+        raise ValueError("No slide HTML content available for export")
 
-        full_html = html_template.format(
-            width=slide_width,
-            height=slide_height,
-            slides_content="\n".join(slides_html)
-        )
-        
-        # Create temp HTML file
-        temp_html = output_path.parent / "temp_presentation.html"
-        with open(temp_html, "w", encoding="utf-8") as f:
-            f.write(full_html)
-        
-        # Render to PDF with Playwright
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch()
-                page = browser.new_page()
-                page.set_viewport_size({"width": slide_width, "height": slide_height})
-                page.goto(f"file://{temp_html.absolute()}")
+    full_html = html_template.format(
+        width=slide_width,
+        height=slide_height,
+        slides_content="\n".join(slides_html)
+    )
+    
+    # Create temp HTML file
+    temp_html = output_path.parent / "temp_presentation.html"
+    with open(temp_html, "w", encoding="utf-8") as f:
+        f.write(full_html)
+    
+    # Render to PDF with Playwright
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.set_viewport_size({"width": slide_width, "height": slide_height})
+            page.goto(f"file://{temp_html.absolute()}")
 
-                # Wait for content to load
-                page.wait_for_load_state("networkidle")
+            # Wait for content to load
+            page.wait_for_load_state("networkidle")
 
-                # Generate PDF
-                page.pdf(
-                    path=str(output_path),
-                    width=f"{slide_width}px",
-                    height=f"{slide_height}px",
-                    margin={
-                        "top": "0",
-                        "bottom": "0",
-                        "left": "0",
-                        "right": "0",
-                    },
-                    print_background=True,
-                    prefer_css_page_size=True,
-                    scale=1,
-                )
-                
-                browser.close()
-                
-            logger.info(f"Created PDF presentation at {output_path}")
+            # Generate PDF
+            page.pdf(
+                path=str(output_path),
+                width=f"{slide_width}px",
+                height=f"{slide_height}px",
+                margin={
+                    "top": "0",
+                    "bottom": "0",
+                    "left": "0",
+                    "right": "0",
+                },
+                print_background=True,
+                prefer_css_page_size=True,
+                scale=1,
+            )
             
-            # Clean up temp HTML
-            if temp_html.exists():
-                temp_html.unlink()
-                
-            return output_path
+            browser.close()
             
-        except Exception as e:
-            logger.error(f"Error creating PDF: {str(e)}")
-            # Clean up temp HTML on error
-            if temp_html.exists():
-                temp_html.unlink()
-            raise
+        logger.info(f"Created PDF presentation at {output_path}")
+        
+        # Clean up temp HTML
+        if temp_html.exists():
+            temp_html.unlink()
+            
+        return output_path
+        
     except Exception as e:
-        logger.error(f"Error in create_pdf_from_slides: {str(e)}")
+        logger.error(f"Error creating PDF: {str(e)}")
+        # Clean up temp HTML on error
+        if temp_html.exists():
+            temp_html.unlink()
         raise
 
 
