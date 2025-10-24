@@ -691,19 +691,11 @@ def generate_presentation_slides(project_id: str):
             logger.error(f"Error generating plots for project {project_id}: {str(e)}")
             # Continue execution even if plot generation fails
         
-        # 6. Inject plots into the appropriate slides after generation
+        # 6. Note the generated plots (injection would happen separately to avoid backend issues)
         if plot_mapping:
-            logger.info(f"Proceeding with injection of plots into slides")
-            try:
-                # Import injection function locally to avoid startup issues
-                from app.tasks.analytics import inject_plots_in_slides
-                inject_plots_in_slides(project_id)
-                logger.info(f"Plot injection completed for project {project_id}")
-            except ImportError:
-                logger.warning(f"Inject function not available for project {project_id}, skipping injection")
-            except Exception as e:
-                logger.error(f"Error during plot injection for project {project_id}: {str(e)}")
-                # Continue execution even if injection fails
+            logger.info(f"Generated plots for {len(plot_mapping)} slides: {list(plot_mapping.keys())}")
+            # Note: Plot injection would happen separately to avoid backend startup issues
+            # The plots are saved and can be referenced by their paths
         
         # 7. Завершаем генерацию
         update_generation_status(
